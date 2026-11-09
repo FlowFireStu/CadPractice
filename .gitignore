@@ -1,0 +1,13 @@
+# 构建产物
+build/
+out/
+install/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.sln
+*.vcxproj
+*.vcxproj.filters
+CMakeUserPresets.json
