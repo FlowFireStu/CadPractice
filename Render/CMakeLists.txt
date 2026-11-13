@@ -11,4 +11,5 @@ target_link_libraries(Render PUBLIC
 	VTK::RenderingOpenGL2
 	VTK::InteractionStyle
 	TKIVtk
+	Geometry
 )

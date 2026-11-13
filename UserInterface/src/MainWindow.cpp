@@ -6,7 +6,8 @@
 #include <vtkRenderer.h>
 #include <vtkSmartPointer.h>
 
-#include "Business/Scene.h"
+#include "Controller/AppController.h"
+#include "Render/Renderer.h"
 #include "ui_MainWindow.h"
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
@@ -14,13 +15,19 @@ CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
 class MainWindow::Impl
 {
 public:
-	Business::Scene scene;
+	explicit Impl(const Controller::AppController* controller)
+		: controller(controller)
+	{
+	}
+
+public:
+	const Controller::AppController* controller = nullptr;
 };
 
-MainWindow::MainWindow(QWidget* parent)
+MainWindow::MainWindow(const Controller::AppController* controller, QWidget* parent)
 	: QMainWindow(parent)
 	, ui(new Ui::MainWindowUi)
-	, pImpl(std::make_unique<Impl>())
+	, pImpl(std::make_unique<Impl>(controller))
 {
 	ui->setupUi(this);
 
@@ -28,7 +35,7 @@ MainWindow::MainWindow(QWidget* parent)
 	ui->renderLayout->addWidget(vtkWidget);
 
 	vtkWidget->setRenderWindow(vtkSmartPointer<vtkGenericOpenGLRenderWindow>::New());
-	vtkWidget->renderWindow()->AddRenderer(pImpl->scene.GetRenderer());
+	vtkWidget->renderWindow()->AddRenderer(pImpl->controller->GetRenderer()->GetVtkRenderer());
 	vtkWidget->renderWindow()->Render();
 }
 

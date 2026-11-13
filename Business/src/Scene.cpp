@@ -1,6 +1,6 @@
 #include "Business/Scene.h"
 
-#include <vtkRenderer.h>
+#include <utility>
 
 #include "Geometry/Shape.h"
 #include "Geometry/ShapeFactory.h"
@@ -16,21 +16,21 @@ constexpr double BoxSize = 100.0;
 class Scene::Impl
 {
 public:
-	Render::Renderer renderer;
+	explicit Impl(Geometry::Shape&& madeShape)
+		: box(std::move(madeShape))
+	{
+	}
+
+public:
+	Geometry::Shape box;
 };
 
-Scene::Scene()
-	: pImpl(std::make_unique<Impl>())
+Scene::Scene(Render::Renderer& renderer)
+	: pImpl(std::make_unique<Impl>(Geometry::MakeBox(BoxSize, BoxSize, BoxSize)))
 {
-	const Geometry::Shape box = Geometry::MakeBox(BoxSize, BoxSize, BoxSize);
-	pImpl->renderer.SetShape(box.GetOcctShape());
+	renderer.SetShape(pImpl->box);
 }
 
 Scene::~Scene() = default;
-
-vtkRenderer* Scene::GetRenderer() const
-{
-	return pImpl->renderer.GetVtkRenderer();
-}
 
 CADPRACTICE_BUSINESS_NAMESPACE_END

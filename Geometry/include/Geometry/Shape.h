@@ -1,6 +1,9 @@
 /*********************************************************************
  * @file Shape.h
- * @brief 几何形状的对外句柄，内部以 PImpl 封装 OCCT 的 TopoDS_Shape
+ * @brief 几何形状的对外句柄，公共接口不对上层暴露任何几何引擎类型
+ *
+ * 上层只能通过 ShapeFactory 取得句柄，句柄的构造被限制在 Geometry 内部，
+ * 因此包含本头文件的模块无需知道底层用的是哪个几何引擎。
  *********************************************************************/
 #pragma once
 
@@ -8,15 +11,14 @@
 
 #include "Geometry/GeometryModule.h"
 
-class TopoDS_Shape;
-
 CADPRACTICE_GEOMETRY_NAMESPACE_BEGIN
 
 /** @brief 几何形状句柄 */
 class CADPRACTICE_GEOMETRY_API Shape
 {
+	friend struct ShapeAccess;
+
 public:
-	explicit Shape(const TopoDS_Shape& occtShape);
 	~Shape();
 
 	Shape(const Shape&) = delete;
@@ -24,11 +26,8 @@ public:
 	Shape(Shape&&) noexcept;
 	Shape& operator=(Shape&&) noexcept;
 
-	/**
-	 * @brief 取内部 OCCT 形状
-	 * @return OCCT 形状引用，生命周期与本对象一致
-	 */
-	const TopoDS_Shape& GetOcctShape() const;
+private:
+	Shape();
 
 private:
 	class Impl;

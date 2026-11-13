@@ -8,7 +8,8 @@ add_library(UserInterface SHARED
 target_include_directories(UserInterface PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_definitions(UserInterface PRIVATE CADPRACTICE_USERINTERFACE_BUILD)
 target_link_libraries(UserInterface PUBLIC
-	Business
+	Controller
+	Render
 	Qt6::Widgets
 	VTK::GUISupportQt
 )

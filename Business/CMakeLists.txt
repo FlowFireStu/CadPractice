@@ -9,5 +9,4 @@ target_compile_definitions(Business PRIVATE CADPRACTICE_BUSINESS_BUILD)
 target_link_libraries(Business PUBLIC
 	Geometry
 	Render
-	VTK::RenderingCore
 )
