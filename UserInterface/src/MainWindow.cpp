@@ -39,9 +39,6 @@ MainWindow::MainWindow(const Controller::AppController* controller, QWidget* par
 	vtkWidget->renderWindow()->Render();
 }
 
-MainWindow::~MainWindow()
-{
-	delete ui;
-}
+MainWindow::~MainWindow() = default;
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

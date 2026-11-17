@@ -37,9 +37,7 @@ public:
 
 private:
 	class Impl;
-
-private:
-	Ui::MainWindowUi* ui = nullptr;
+	std::unique_ptr<Ui::MainWindowUi> ui;
 	std::unique_ptr<Impl> pImpl;
 };
 

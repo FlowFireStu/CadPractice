@@ -44,8 +44,6 @@ public:
 
 private:
 	class Impl;
-
-private:
 	std::unique_ptr<Impl> pImpl;
 };
 
