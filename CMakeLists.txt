@@ -18,7 +18,6 @@ find_package(OpenCASCADE REQUIRED)
 
 add_subdirectory(Geometry)
 add_subdirectory(Render)
-add_subdirectory(Business)
-add_subdirectory(Controller)
+add_subdirectory(Core)
 add_subdirectory(UserInterface)
 add_subdirectory(CadPractice)

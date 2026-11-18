@@ -4,6 +4,9 @@
  *
  * 上层只能通过 ShapeFactory 取得句柄，句柄的构造被限制在 Geometry 内部，
  * 因此包含本头文件的模块无需知道底层用的是哪个几何引擎。
+ *
+ * 不同图元不通过继承区分：底层几何引擎本身就以「单一形状句柄 + 类型枚举」
+ * 表达点/线/面，此处沿用同一模型，形状是可按值复制与传递的轻量句柄。
  *********************************************************************/
 #pragma once
 
@@ -13,6 +16,20 @@
 
 CADPRACTICE_GEOMETRY_NAMESPACE_BEGIN
 
+/** @brief 几何形状类型 */
+enum class ShapeType
+{
+	Compound,   //!< 复合体
+	CompSolid,  //!< 复合实体
+	Solid,      //!< 实体
+	Shell,      //!< 壳
+	Face,       //!< 面
+	Wire,       //!< 线框
+	Edge,       //!< 边
+	Vertex,     //!< 顶点
+	Unknown     //!< 未知
+};
+
 /** @brief 几何形状句柄 */
 class CADPRACTICE_GEOMETRY_API Shape
 {
@@ -21,10 +38,16 @@ class CADPRACTICE_GEOMETRY_API Shape
 public:
 	~Shape();
 
-	Shape(const Shape&) = delete;
-	Shape& operator=(const Shape&) = delete;
+	Shape(const Shape& other);
+	Shape& operator=(const Shape& other);
 	Shape(Shape&&) noexcept;
 	Shape& operator=(Shape&&) noexcept;
+
+	/**
+	 * @brief 取形状类型
+	 * @return 形状类型
+	 */
+	ShapeType GetType() const;
 
 private:
 	Shape();

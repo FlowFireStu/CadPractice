@@ -4,38 +4,58 @@
 
 #include <vtkGenericOpenGLRenderWindow.h>
 #include <vtkRenderer.h>
-#include <vtkSmartPointer.h>
 
-#include "Controller/AppController.h"
-#include "Render/Renderer.h"
+#include "Core/AppController.h"
+#include "Core/Scene.h"
+#include "Render/VtkRendererAccess.h"
 #include "ui_MainWindow.h"
+
+namespace
+{
+	constexpr double BoxSize = 100.0;
+}
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
 
 class MainWindow::Impl
 {
 public:
-	explicit Impl(const Controller::AppController* controller)
-		: controller(controller)
-	{
-	}
+	explicit Impl(std::shared_ptr<Core::AppController> controller);
 
-public:
-	const Controller::AppController* controller = nullptr;
+	std::shared_ptr<Core::AppController> controller;
 };
 
-MainWindow::MainWindow(const Controller::AppController* controller, QWidget* parent)
+MainWindow::Impl::Impl(std::shared_ptr<Core::AppController> controller)
+	: controller(std::move(controller))
+{
+	if (this->controller == nullptr)
+	{
+		this->controller = std::make_shared<Core::AppController>();
+	}
+}
+
+MainWindow::MainWindow(QWidget* parent)
+	: MainWindow(nullptr, parent)
+{
+}
+
+MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget* parent)
 	: QMainWindow(parent)
 	, ui(new Ui::MainWindowUi)
-	, pImpl(std::make_unique<Impl>(controller))
+	, pImpl(std::make_unique<Impl>(std::move(controller)))
 {
 	ui->setupUi(this);
+
+	pImpl->controller->GetScene().CreateBox(BoxSize, BoxSize, BoxSize);
+
+	auto renderWindow = vtkNew<vtkGenericOpenGLRenderWindow>();
+	vtkRenderer* renderer = Render::RendererAccess::GetVtkRenderer(pImpl->controller->GetRenderer());
+	renderWindow->AddRenderer(renderer);
 
 	auto* vtkWidget = new QVTKOpenGLNativeWidget(ui->centralWidget);
 	ui->renderLayout->addWidget(vtkWidget);
 
-	vtkWidget->setRenderWindow(vtkSmartPointer<vtkGenericOpenGLRenderWindow>::New());
-	vtkWidget->renderWindow()->AddRenderer(pImpl->controller->GetRenderer()->GetVtkRenderer());
+	vtkWidget->setRenderWindow(renderWindow);
 	vtkWidget->renderWindow()->Render();
 }
 

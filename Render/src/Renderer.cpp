@@ -9,6 +9,7 @@
 #include <IVtkTools_ShapeDataSource.hxx>
 
 #include "Geometry/OcctShapeAccess.h"
+#include "Render/VtkRendererAccess.h"
 
 CADPRACTICE_RENDER_NAMESPACE_BEGIN
 
@@ -28,7 +29,7 @@ Renderer::~Renderer() = default;
 
 void Renderer::SetShape(const Geometry::Shape& shape)
 {
-	const TopoDS_Shape& occtShape = Geometry::ShapeAccess::Get(shape);
+	const TopoDS_Shape& occtShape = Geometry::ShapeAccess::GetOcctShape(shape);
 	const IVtkOCC_Shape::Handle occShape = new IVtkOCC_Shape(occtShape);
 
 	vtkSmartPointer<IVtkTools_ShapeDataSource> shapeSource = vtkSmartPointer<IVtkTools_ShapeDataSource>::New();
@@ -42,9 +43,9 @@ void Renderer::SetShape(const Geometry::Shape& shape)
 	pImpl->renderer->ResetCamera();
 }
 
-vtkRenderer* Renderer::GetVtkRenderer() const
+vtkRenderer* RendererAccess::GetVtkRenderer(const Renderer& renderer)
 {
-	return pImpl->renderer;
+	return renderer.pImpl->renderer;
 }
 
 CADPRACTICE_RENDER_NAMESPACE_END

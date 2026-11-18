@@ -1,22 +1,22 @@
 /*********************************************************************
  * @file Scene.h
- * @brief 业务层场景，负责生成几何并驱动渲染，但不认识渲染引擎
+ * @brief 业务场景，负责生成几何并驱动渲染，但不认识渲染引擎
  *********************************************************************/
 #pragma once
 
 #include <memory>
 
-#include "Business/BusinessModule.h"
+#include "Core/CoreModule.h"
 
 namespace Render
 {
 class Renderer;
 }
 
-CADPRACTICE_BUSINESS_NAMESPACE_BEGIN
+CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 /** @brief 场景，构造时生成几何并交给渲染器 */
-class CADPRACTICE_BUSINESS_API Scene
+class CADPRACTICE_CORE_API Scene
 {
 public:
 	/**
@@ -29,9 +29,11 @@ public:
 	Scene(const Scene&) = delete;
 	Scene& operator=(const Scene&) = delete;
 
+	void CreateBox(double sizeX, double sizeY, double sizeZ);
+
 private:
 	class Impl;
 	std::unique_ptr<Impl> pImpl;
 };
 
-CADPRACTICE_BUSINESS_NAMESPACE_END
+CADPRACTICE_CORE_NAMESPACE_END

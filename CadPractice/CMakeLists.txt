@@ -3,7 +3,7 @@ add_executable(CadPractice WIN32
 )
 
 target_link_libraries(CadPractice PRIVATE
-	Controller
+	Core
 	UserInterface
 	Qt6::Widgets
 	VTK::GUISupportQt

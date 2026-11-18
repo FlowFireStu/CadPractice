@@ -2,7 +2,7 @@
 #include <QSurfaceFormat>
 #include <QVTKOpenGLNativeWidget.h>
 
-#include "Controller/AppController.h"
+#include "Core/AppController.h"
 #include "UserInterface/MainWindow.h"
 
 int main(int argc, char* argv[])
@@ -11,8 +11,7 @@ int main(int argc, char* argv[])
 
 	QApplication app(argc, argv);
 
-	const Controller::AppController controller;
-	UserInterface::MainWindow mainWindow(&controller);
+	UserInterface::MainWindow mainWindow;
 	mainWindow.show();
 
 	return app.exec();

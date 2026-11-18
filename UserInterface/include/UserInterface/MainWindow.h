@@ -10,7 +10,7 @@
 
 #include "UserInterface/UserInterfaceModule.h"
 
-namespace Controller
+namespace Core
 {
 class AppController;
 }
@@ -26,19 +26,23 @@ class CADPRACTICE_USERINTERFACE_API MainWindow : public QMainWindow
 {
 	Q_OBJECT
 
-public:
-	/**
+public:/**
 	 * @brief 构造主窗口
-	 * @param controller 应用控制器，窗口只使用不拥有
 	 * @param parent 父窗口
 	 */
-	explicit MainWindow(const Controller::AppController* controller, QWidget* parent = nullptr);
+	explicit MainWindow(QWidget* parent = nullptr);
+	/**
+	 * @brief 构造主窗口
+	 * @param controller 应用控制器
+	 * @param parent 父窗口
+	 */
+	explicit MainWindow(std::shared_ptr<Core::AppController> controller, QWidget* parent = nullptr);
 	~MainWindow() override;
 
 private:
 	class Impl;
 	std::unique_ptr<Ui::MainWindowUi> ui;
-	std::unique_ptr<Impl> pImpl;
+	std::shared_ptr<Impl> pImpl;
 };
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END
