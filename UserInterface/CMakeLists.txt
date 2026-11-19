@@ -1,3 +1,6 @@
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(VTK REQUIRED COMPONENTS GUISupportQt)
+
 add_library(UserInterface SHARED
 	include/UserInterface/UserInterfaceModule.h
 	include/UserInterface/MainWindow.h
@@ -7,9 +10,16 @@ add_library(UserInterface SHARED
 
 target_include_directories(UserInterface PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_definitions(UserInterface PRIVATE CADPRACTICE_USERINTERFACE_BUILD)
-target_link_libraries(UserInterface PUBLIC
+target_link_libraries(UserInterface PRIVATE
 	Core
 	Render
+	Qt6::Widgets
+	VTK::GUISupportQt
+)
+
+# 向运行时聚合目标登记本模块及其第三方库，供 EXE 收集 DLL
+target_link_libraries(CadPracticeRuntime INTERFACE
+	UserInterface
 	Qt6::Widgets
 	VTK::GUISupportQt
 )

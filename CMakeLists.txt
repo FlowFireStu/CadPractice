@@ -12,9 +12,14 @@ if (MSVC)
     add_compile_options(/W4 /utf-8)
 endif ()
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
-find_package(VTK REQUIRED COMPONENTS GUISupportQt RenderingCore RenderingOpenGL2 InteractionStyle)
-find_package(OpenCASCADE REQUIRED)
+# 第三方依赖由各模块在自己的 CMakeLists.txt 中 find_package，本文件只做编排。
+
+# 运行时依赖聚合目标：仅供可执行文件收集 DLL，不参与编译期分层。
+#
+# 各模块已把依赖改为 PRIVATE，第三方库不再沿 link interface 传递到 EXE，
+# 因此由各模块在自己的 CMakeLists.txt 里向本目标登记"自己 + 自己的第三方库"。
+# 这样新增依赖时只需改动该模块一处，不必回到本文件补清单。
+add_library(CadPracticeRuntime INTERFACE)
 
 add_subdirectory(Geometry)
 add_subdirectory(Render)

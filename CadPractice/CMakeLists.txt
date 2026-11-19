@@ -1,13 +1,12 @@
+# 本文件用到 Qt6::windeployqt；其余 Qt/VTK 依赖经 CadPracticeRuntime 传递得到
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+
 add_executable(CadPractice WIN32
 	src/main.cpp
 )
 
-target_link_libraries(CadPractice PRIVATE
-	Core
-	UserInterface
-	Qt6::Widgets
-	VTK::GUISupportQt
-)
+# 只链聚合目标：既拿到各模块的头文件与库，又让 $<TARGET_RUNTIME_DLLS> 能收集到全部运行时 DLL
+target_link_libraries(CadPractice PRIVATE CadPracticeRuntime)
 
 # 拷贝运行时依赖到输出目录
 add_custom_command(TARGET CadPractice POST_BUILD
