@@ -7,13 +7,9 @@
 
 #include "Core/AppController.h"
 #include "Core/Scene.h"
+#include "Render/Renderer.h"
 #include "Render/VtkRendererAccess.h"
 #include "ui_MainWindow.h"
-
-namespace
-{
-	constexpr double BoxSize = 100.0;
-}
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
 
@@ -23,6 +19,7 @@ public:
 	explicit Impl(std::shared_ptr<Core::AppController> controller);
 
 	std::shared_ptr<Core::AppController> controller;
+	QVTKOpenGLNativeWidget* vtkWidget = nullptr;
 };
 
 MainWindow::Impl::Impl(std::shared_ptr<Core::AppController> controller)
@@ -46,17 +43,27 @@ MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget*
 {
 	ui->setupUi(this);
 
-	pImpl->controller->GetScene().AddBox(BoxSize, BoxSize, BoxSize);
-
 	auto renderWindow = vtkNew<vtkGenericOpenGLRenderWindow>();
 	vtkRenderer* renderer = Render::RendererAccess::GetVtkRenderer(pImpl->controller->GetRenderer());
 	renderWindow->AddRenderer(renderer);
 
-	auto* vtkWidget = new QVTKOpenGLNativeWidget(ui->centralWidget);
-	ui->renderLayout->addWidget(vtkWidget);
+	pImpl->vtkWidget = new QVTKOpenGLNativeWidget(ui->centralWidget);
+	ui->renderLayout->addWidget(pImpl->vtkWidget);
 
-	vtkWidget->setRenderWindow(renderWindow);
-	vtkWidget->renderWindow()->Render();
+	pImpl->vtkWidget->setRenderWindow(renderWindow);
+
+	connect(ui->actionAddBox, &QAction::triggered, this, [this]()
+		{
+			pImpl->controller->GetScene().AddDefaultBox();
+			pImpl->controller->GetScene().FitView();
+			pImpl->vtkWidget->renderWindow()->Render();
+		});
+
+	connect(ui->actionClearAll, &QAction::triggered, this, [this]()
+		{
+			pImpl->controller->GetScene().ClearEntities();
+			pImpl->vtkWidget->renderWindow()->Render();
+		});
 }
 
 MainWindow::~MainWindow() = default;

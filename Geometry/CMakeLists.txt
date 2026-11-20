@@ -9,6 +9,7 @@ find_package(OpenCASCADE REQUIRED COMPONENTS
 add_library(Geometry SHARED
 	include/Geometry/GeometryModule.h
 	include/Geometry/OcctShapeAccess.h
+	include/Geometry/Point.h
 	include/Geometry/Shape.h
 	include/Geometry/ShapeFactory.h
 	src/Shape.cpp
