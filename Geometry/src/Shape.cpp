@@ -1,5 +1,7 @@
 #include "Geometry/Shape.h"
 
+#include <utility>
+
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopoDS_Shape.hxx>
 
@@ -66,9 +68,26 @@ Shape& Shape::operator=(const Shape& other)
 	return *this;
 }
 
-Shape::Shape(Shape&&) noexcept = default;
+Shape::Shape(Shape&& other) noexcept
+	: pImpl(std::move(other.pImpl))
+{
+	// 把源对象重建为有效的空形状：其 pImpl 始终有效，移动后继续查询不会崩溃。
+	// 重建需要一次分配，而本函数为 noexcept，分配失败时进程终止——这是刻意接受的代价。
+	other.pImpl = std::make_unique<Impl>();
+}
 
-Shape& Shape::operator=(Shape&&) noexcept = default;
+Shape& Shape::operator=(Shape&& other) noexcept
+{
+	if (this != &other)
+	{
+		pImpl = std::move(other.pImpl);
+
+		// 同移动构造：源对象重建为有效的空形状，不做"移动后不可再用"的约定。
+		other.pImpl = std::make_unique<Impl>();
+	}
+
+	return *this;
+}
 
 Shape::~Shape() = default;
 

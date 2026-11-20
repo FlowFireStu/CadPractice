@@ -40,8 +40,19 @@ public:
 
 	Shape(const Shape& other);
 	Shape& operator=(const Shape& other);
-	Shape(Shape&&) noexcept;
-	Shape& operator=(Shape&&) noexcept;
+
+	/**
+	 * @brief 移动构造
+	 * @param other 源对象，移动后保留为有效的空形状
+	 */
+	Shape(Shape&& other) noexcept;
+
+	/**
+	 * @brief 移动赋值
+	 * @param other 源对象，移动后保留为有效的空形状
+	 * @return 自身引用
+	 */
+	Shape& operator=(Shape&& other) noexcept;
 
 	/**
 	 * @brief 取形状类型

@@ -46,7 +46,7 @@ MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget*
 {
 	ui->setupUi(this);
 
-	pImpl->controller->GetScene().CreateBox(BoxSize, BoxSize, BoxSize);
+	pImpl->controller->GetScene().AddBox(BoxSize, BoxSize, BoxSize);
 
 	auto renderWindow = vtkNew<vtkGenericOpenGLRenderWindow>();
 	vtkRenderer* renderer = Render::RendererAccess::GetVtkRenderer(pImpl->controller->GetRenderer());

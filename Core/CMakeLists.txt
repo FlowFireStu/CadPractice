@@ -1,6 +1,7 @@
 add_library(Core SHARED
 	include/Core/CoreModule.h
 	include/Core/AppController.h
+	include/Core/ItemId.h
 	include/Core/Scene.h
 	src/AppController.cpp
 	src/Scene.cpp
