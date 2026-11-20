@@ -29,7 +29,7 @@ public:
 	 */
 	vtkSmartPointer<vtkRenderer> renderer = vtkSmartPointer<vtkRenderer>::New();
 	std::map<RenderHandle, vtkSmartPointer<vtkActor>> actors;
-	std::uint64_t nextHandle = 1;
+	RenderHandle nextHandle = 1;
 };
 
 Renderer::Renderer()
@@ -53,7 +53,7 @@ RenderHandle Renderer::AddShape(const Geometry::Shape& shape)
 	vtkSmartPointer<vtkActor> actor = vtkSmartPointer<vtkActor>::New();
 	actor->SetMapper(mapper);
 
-	const RenderHandle handle(pImpl->nextHandle++);
+	const RenderHandle handle = pImpl->nextHandle++;
 	pImpl->actors.emplace(handle, actor);
 
 	pImpl->renderer->AddActor(actor);

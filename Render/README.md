@@ -34,7 +34,7 @@
 
 **句柄与业务标识是两个概念**，绝不可互相替代：业务标识（`Core::EntityId`）在实体存在期间恒在；句柄只在"当前处于渲染状态"期间有效，`RemoveObject` 之后即刻作废，重新添加会得到另一个句柄。
 
-句柄由渲染器铸造，不可默认构造、不可隐式转整数，防止被当作业务标识使用。
+`RenderHandle` 是 `std::uint64_t` 的**类型别名**，不是独立类。它提供语义命名与可搜索性，不提供类型隔离——理由见 `Core/README.md`（两种 id 从未在同一函数里同时出现）。
 
 内部用 `std::map<RenderHandle, vtkSmartPointer<vtkActor>>` 持有，句柄即键，查找与移除都是对数时间。规模上万个对象时应换成 `unordered_map`。
 

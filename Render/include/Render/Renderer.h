@@ -36,7 +36,7 @@ public:
 	/**
 	 * @brief 添加一个可渲染对象
 	 * @param shape 本项目定义的几何形状
-	 * @return 新渲染对象的句柄，移除后作废
+	 * @return 新渲染对象的句柄，由渲染器铸造，移除后作废
 	 */
 	RenderHandle AddShape(const Geometry::Shape& shape);
 

@@ -8,7 +8,6 @@
 #include "Geometry/Point.h"
 #include "Geometry/Shape.h"
 #include "Geometry/ShapeFactory.h"
-#include "Render/RenderHandle.h"
 #include "Render/Renderer.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
@@ -72,7 +71,7 @@ public:
 
 	Render::Renderer& renderer;
 	std::map<EntityId, Entity> entities;
-	std::uint64_t nextId = 1;
+	EntityId nextId = 1;
 };
 
 Scene::Impl::Impl(Render::Renderer& renderer)
@@ -90,7 +89,7 @@ Scene::~Scene() = default;
 EntityId Scene::AddDefaultBox()
 {
 	const std::uint64_t ordinal = pImpl->nextId - 1;
-	const EntityId id(pImpl->nextId++);
+	const EntityId id = pImpl->nextId++;
 
 	const Geometry::Point corner = LayoutOf(ordinal);
 	Geometry::Shape box = Geometry::MakeBox(corner, DefaultBoxSize, DefaultBoxSize, DefaultBoxSize);
