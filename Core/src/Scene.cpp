@@ -15,25 +15,15 @@ public:
 
 	Render::Renderer& renderer;
 
-	/**
-	 * @brief 实体表
-	 *
-	 * 键是唯一真相，实体自身不含标识。实体经 unique_ptr 持有，因此
-	 * 在场景与命令之间转移时不移动实体本身，地址恒定。
-	 *
-	 * 即便如此仍不要在场景里缓存 Entity 指针：TakeEntity 会让它被
-	 * 销毁，缓存照样悬空。"按标识查"仍是唯一访问方式。
-	 */
+	/** @brief 实体表，键是标识的唯一真相 */
 	std::map<EntityId, std::unique_ptr<Entity>> entities;
 
 	EntityId nextId = 1;
 
-	/**
-	 * @brief 命令栈
-	 *
-	 * 声明在 entities 之后，因此析构时命令先于实体表销毁。
-	 * 由此产生一条约束：命令的析构不得访问场景。
-	 */
+	/** @brief 只增不减，删除实体后不回退 */
+	std::uint64_t nextPlacementOrdinal = 0;
+
+	/** @brief 声明在 entities 之后，因此析构时命令先于实体表销毁 */
 	CommandStack commandStack;
 };
 
@@ -69,7 +59,7 @@ void Scene::ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity)
 	if (entity == nullptr)
 		return;
 
-	// 先挂载再入表：此时 entity 还在手里，不必为取回指针再查一次容器。
+	// 先挂载再入表，此时 entity 还在手里
 	entity->AttachToRenderer(pImpl->renderer);
 
 	const auto it = pImpl->entities.find(id);
@@ -116,6 +106,11 @@ std::vector<EntityId> Scene::GetEntityIds() const
 std::size_t Scene::GetCount() const
 {
 	return pImpl->entities.size();
+}
+
+std::uint64_t Scene::AcquirePlacementOrdinal()
+{
+	return pImpl->nextPlacementOrdinal++;
 }
 
 void Scene::FitView()

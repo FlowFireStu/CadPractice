@@ -111,7 +111,9 @@ class Entity
 |---|---|---|
 | `Command` | 公共头 | 什么都不认识——只有 `Execute` / `Redo` / `Undo` 三个方法 |
 | `CommandStack` | 公共头 | 只认识 `Command`，按顺序保存 |
-| `AddBoxCommand` 等 | 公共头 | 认识 `Scene`，实现具体操作 |
+| `AddPrimitiveCommand` | 公共头 | 新增图元的骨架，派生类只实现 `BuildShape` |
+| `AddBoxCommand` 等五个 | 公共头 | 各实现一种图元的 `BuildShape` |
+| `RemoveEntityCommand` / `ClearEntitiesCommand` | 公共头 | 认识 `Scene`，实现移除操作 |
 | `Entity` | **内部头** | 认识几何与渲染，不认识标识 |
 
 **框架与业务的分界**：`Command` 与 `CommandStack` 是通用设施，接口里不出现 `Scene`、`Entity` 或几何类型。命令自己持有它需要操作的东西，因此同一个栈可以服务任意业务。
@@ -124,12 +126,60 @@ class Entity
 
 **不要在窗口层直接调渲染接口，也不要在窗口层构造几何。** 窗口层只创建命令、交给命令栈。
 
+### 新增图元只写一件事
+
+`AddPrimitiveCommand` 承担了所有"新增"命令的共同步骤：铸造标识、按放置序号推算锚点、造形状、实体入表、撤销时取回、重做时按原标识放回。派生类只回答一个问题——**给定锚点，造什么形状**：
+
+```cpp
+Geometry::Shape AddCylinderCommand::BuildShape(const Geometry::Point& anchor) const
+{
+	const Geometry::Placement placement = PlacementAt(anchor);
+
+	return Geometry::MakeCylinder(frame, DefaultCylinderRadius, DefaultCylinderHeight);
+}
+```
+
+锚点的语义由图元自己解释：长方体当角点、球当球心（并自行抬高一个半径）、圆柱当底面圆心。基类不关心这个区别。
+
+### 朝向是业务决策，在命令里给出
+
+几何层的工厂函数**不隐含任何世界系约定**：`MakeBox` / `MakeCylinder` / `MakeRectangle` 都接受一个 `Placement`，由调用方决定朝向。`MakeSphere` / `MakeLine` 不接受——它们各向同性或已由两点确定。
+
+命令层用一个 `PlacementAt(anchor)` 给出"与世界系同向"的摆放：
+
+```cpp
+Geometry::Placement PlacementAt(const Geometry::Point& anchor)
+{
+	return Geometry::Placement(
+		anchor,
+		Geometry::Direction(0.0, 0.0, 1.0),
+		Geometry::Direction(1.0, 0.0, 0.0));
+}
+```
+
+**为什么放在 Core 而不是几何层**：朝向是"这个图元该怎么摆"的一部分，与"造多大"同属业务决策。几何层只负责"给定摆放和尺寸，造出形状"。
+
+将来要"沿某条边摆圆柱"时，只需让具体命令覆盖 `PlacementAt` 或另写一个构造函数，不必动几何层。相关历史见 `决策记录.md` §四·补三。
+
+### 放置序号必须由场景铸造
+
+摆放位置曾经用"当前实体数量"当序号，这有个 bug：加三个（序号 0、1、2）→ 删掉中间那个（数量变 2）→ 再加一个，新实体拿到序号 2，**与现存的第三个实体重叠**。数量会减少，序号不该减少。
+
+因此 `Scene::AcquirePlacementOrdinal()` 铸造单调递增、永不复用的序号。它与 `EntityId` 同构但用途不同：**标识表达身份，放置序号只供推算摆放位置，不参与任何身份判断**。
+
+### 公共头里为什么出现 `Geometry::Shape`
+
+`Commands.h` 里 `BuildShape` 的返回类型是 `Geometry::Shape`，`EntityId.h` 之类本模块的公共头也引用几何类型。这**不违反**"Core 不认识引擎"——`Shape`、`Point`、`Direction`、`Placement` 都是本项目自定义的契约类型，不是引擎类型。引擎类型（`TopoDS_Shape`、`gp_Ax2`）只出现在 `detail/OcctShapeAccess.h` 与 Geometry 的实现文件里。
+
+`Commands.h` 对这些几何类型只做**前置声明**，不包含 Geometry 的头文件；定义只在 `Commands.cpp` 内部可见。分层仍由编译器强制：Geometry 的包含目录是 Core 的 `PRIVATE` 依赖，上层模块根本包含不到。
+
 ## 已知边界
 
 | 边界 | 说明 |
 |---|---|
-| 只有一个业务入口（`AddBoxCommand`） | 多图元待做，见 `docs/dev/规划.md` §2.1 |
+| 五类图元，无参数化入口 | 尺寸与位置全部由命令内部决定，用户不能指定；见 `docs/dev/规划.md` §2.1 |
 | 无隐藏/显示开关 | `Entity` 已管挂载状态，卸载即隐藏 |
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；稳定性改造见 `docs/dev/规划.md` §2.3 |
 | 渲染器可被多场景共享，但当前只用了一个 | 代码已按共享正确实现，见上文 |
 | 无事务分组、无合并 | 见 `docs/dev/规划.md` §2.11 |
+| 删除靠输入序号，不是点击选择 | `RemoveEntityCommand` 需要调用方给出标识；拾取落地后由点击取代，见 §2.4 |

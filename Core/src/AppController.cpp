@@ -8,10 +8,9 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 class AppController::Impl
 {
 public:
-	/** @brief 渲染器，先声明后析构：场景只持有它的引用 */
+	/** @brief 先声明后析构：场景只持有渲染器的引用 */
 	Render::Renderer renderer;
 
-	/** @brief 场景，持有实体与命令栈 */
 	Scene scene{ renderer };
 };
 

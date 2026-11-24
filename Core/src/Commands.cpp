@@ -5,66 +5,76 @@
 
 #include "Core/Scene.h"
 #include "Entity.h"
+#include "Geometry/Direction.h"
+#include "Geometry/Placement.h"
 #include "Geometry/Point.h"
+#include "Geometry/PrimitiveFactory.h"
 #include "Geometry/Shape.h"
-#include "Geometry/ShapeFactory.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 namespace
 {
-	/** @brief 默认长方体尺寸 */
 	constexpr double DefaultBoxSize = 100.0;
+	constexpr double DefaultCylinderRadius = 50.0;
+	constexpr double DefaultCylinderHeight = 100.0;
+	constexpr double DefaultSphereRadius = 50.0;
+	constexpr double DefaultLineLength = 100.0;
+	constexpr double DefaultRectangleSize = 100.0;
 
-	/** @brief 默认摆放间距，保证相邻实体不重叠 */
-	constexpr double DefaultBoxSpacing = 150.0;
+	/** @brief 摆放间距，保证相邻实体不重叠 */
+	constexpr double DefaultSpacing = 150.0;
 
-	/** @brief 每行摆放几个 */
-	constexpr std::uint64_t BoxesPerRow = 3;
+	constexpr std::uint64_t ItemsPerRow = 3;
 
-	/**
-	 * @brief 按已有序号推算摆放位置
-	 *
-	 * 不访问任何对象状态，属于本实现文件的布局规则，因此放在匿名命名空间。
-	 * 等将来允许用户指定位置时，由带位置参数的命令取代。
-	 *
-	 * @param ordinal 从 0 开始的序号
-	 * @return 该序号对应的角点位置
-	 */
-	Geometry::Point LayoutOf(std::uint64_t ordinal)
+	/** @brief 朝向由业务层决定，几何层不隐含世界系约定 */
+	Geometry::Placement PlacementAt(const Geometry::Point& anchor)
 	{
-		const std::uint64_t column = ordinal % BoxesPerRow;
-		const std::uint64_t row = ordinal / BoxesPerRow;
+		return Geometry::Placement(
+			anchor,
+			Geometry::Direction(0.0, 0.0, 1.0),
+			Geometry::Direction(1.0, 0.0, 0.0));
+	}
+
+	/** @brief 按放置序号推算摆放锚点 */
+	Geometry::Point AnchorOf(std::uint64_t ordinal)
+	{
+		const std::uint64_t column = ordinal % ItemsPerRow;
+		const std::uint64_t row = ordinal / ItemsPerRow;
 
 		return Geometry::Point{
-			static_cast<double>(column) * DefaultBoxSpacing,
-			static_cast<double>(row) * DefaultBoxSpacing,
+			static_cast<double>(column) * DefaultSpacing,
+			static_cast<double>(row) * DefaultSpacing,
 			0.0
 		};
 	}
 }
 
-AddBoxCommand::AddBoxCommand(Scene& scene)
+AddPrimitiveCommand::AddPrimitiveCommand(Scene& scene)
 	: scene(scene)
 {
 }
 
-AddBoxCommand::~AddBoxCommand() = default;
+AddPrimitiveCommand::~AddPrimitiveCommand() = default;
 
-void AddBoxCommand::Execute()
+void AddPrimitiveCommand::Execute()
 {
-	// 标识非零表示本命令已经执行过。重复执行会在场景里留下一个无人记录的
-	// 实体：它撤不掉，重做也会覆盖标识。
+	// 标识非零表示已执行过，重复执行会留下无人记录的实体
 	if (id != 0)
 		return;
 
-	const Geometry::Point corner = LayoutOf(static_cast<std::uint64_t>(scene.GetCount()));
-	Geometry::Shape box = Geometry::MakeBox(corner, DefaultBoxSize, DefaultBoxSize, DefaultBoxSize);
+	const Geometry::Point anchor = AnchorOf(scene.AcquirePlacementOrdinal());
+	Geometry::Shape shape = BuildShape(anchor);
 
-	id = scene.AddEntity(std::make_unique<Entity>(std::move(box)));
+	// 构造失败时不入场景。CommandStack 无法得知本次执行没做任何事，这条命令
+	// 仍会进入历史，撤销表现为空操作；当前默认尺寸都远大于引擎容差，路径不可达。
+	if (shape.GetType() == Geometry::ShapeType::Unknown)
+		return;
+
+	id = scene.AddEntity(std::make_unique<Entity>(std::move(shape)));
 }
 
-void AddBoxCommand::Undo()
+void AddPrimitiveCommand::Undo()
 {
 	if (entity != nullptr)
 		return;
@@ -72,13 +82,74 @@ void AddBoxCommand::Undo()
 	entity = scene.TakeEntity(id);
 }
 
-void AddBoxCommand::Redo()
+void AddPrimitiveCommand::Redo()
 {
 	if (entity == nullptr)
 		return;
 
 	scene.ReplaceEntity(id, std::move(entity));
 	entity.reset();
+}
+
+AddBoxCommand::AddBoxCommand(Scene& scene)
+	: AddPrimitiveCommand(scene)
+{
+}
+
+Geometry::Shape AddBoxCommand::BuildShape(const Geometry::Point& anchor) const
+{
+	const Geometry::Placement placement = PlacementAt(anchor);
+
+	return Geometry::MakeBox(placement, DefaultBoxSize, DefaultBoxSize, DefaultBoxSize);
+}
+
+AddCylinderCommand::AddCylinderCommand(Scene& scene)
+	: AddPrimitiveCommand(scene)
+{
+}
+
+Geometry::Shape AddCylinderCommand::BuildShape(const Geometry::Point& anchor) const
+{
+	const Geometry::Placement placement = PlacementAt(anchor);
+
+	return Geometry::MakeCylinder(placement, DefaultCylinderRadius, DefaultCylinderHeight);
+}
+
+AddSphereCommand::AddSphereCommand(Scene& scene)
+	: AddPrimitiveCommand(scene)
+{
+}
+
+Geometry::Shape AddSphereCommand::BuildShape(const Geometry::Point& anchor) const
+{
+	// 锚点是球心，抬高一个半径让球落在摆放平面上
+	const Geometry::Point center{anchor.x, anchor.y, anchor.z + DefaultSphereRadius};
+
+	return Geometry::MakeSphere(center, DefaultSphereRadius);
+}
+
+AddLineCommand::AddLineCommand(Scene& scene)
+	: AddPrimitiveCommand(scene)
+{
+}
+
+Geometry::Shape AddLineCommand::BuildShape(const Geometry::Point& anchor) const
+{
+	const Geometry::Point to{anchor.x + DefaultLineLength, anchor.y + DefaultLineLength, anchor.z};
+
+	return Geometry::MakeLine(anchor, to);
+}
+
+AddRectangleCommand::AddRectangleCommand(Scene& scene)
+	: AddPrimitiveCommand(scene)
+{
+}
+
+Geometry::Shape AddRectangleCommand::BuildShape(const Geometry::Point& anchor) const
+{
+	const Geometry::Placement placement = PlacementAt(anchor);
+
+	return Geometry::MakeRectangle(placement, DefaultRectangleSize, DefaultRectangleSize);
 }
 
 RemoveEntityCommand::RemoveEntityCommand(Scene& scene, EntityId id)

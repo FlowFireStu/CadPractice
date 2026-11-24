@@ -18,7 +18,7 @@ public:
 	/** @brief 被撤销的命令，末尾是最近一条可重做的 */
 	std::vector<std::unique_ptr<Command>> redoStack;
 
-	std::size_t capacity;
+	std::size_t capacity = 0;
 };
 
 CommandStack::Impl::Impl(std::size_t capacity)

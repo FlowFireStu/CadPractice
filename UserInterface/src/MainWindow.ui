@@ -34,6 +34,11 @@
      <string>几何</string>
     </property>
     <addaction name="actionAddBox"/>
+    <addaction name="actionAddCylinder"/>
+    <addaction name="actionAddSphere"/>
+    <addaction name="actionAddLine"/>
+    <addaction name="actionAddRectangle"/>
+    <addaction name="separator"/>
     <addaction name="actionClearAll"/>
    </widget>
    <widget class="QMenu" name="menuEdit">
@@ -42,6 +47,8 @@
     </property>
     <addaction name="actionUndo"/>
     <addaction name="actionRedo"/>
+    <addaction name="separator"/>
+    <addaction name="actionRemoveByOrdinal"/>
    </widget>
    <addaction name="menuGeometry"/>
    <addaction name="menuEdit"/>
@@ -52,6 +59,38 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+B</string>
+   </property>
+  </action>
+  <action name="actionAddCylinder">
+   <property name="text">
+    <string>添加圆柱</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+L</string>
+   </property>
+  </action>
+  <action name="actionAddSphere">
+   <property name="text">
+    <string>添加球</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+P</string>
+   </property>
+  </action>
+  <action name="actionAddLine">
+   <property name="text">
+    <string>添加线段</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+I</string>
+   </property>
+  </action>
+  <action name="actionAddRectangle">
+   <property name="text">
+    <string>添加矩形</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+F</string>
    </property>
   </action>
   <action name="actionClearAll">
@@ -73,6 +112,14 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+Y</string>
+   </property>
+  </action>
+  <action name="actionRemoveByOrdinal">
+   <property name="text">
+    <string>删除指定序号…</string>
+   </property>
+   <property name="shortcut">
+    <string>Del</string>
    </property>
   </action>
  </widget>

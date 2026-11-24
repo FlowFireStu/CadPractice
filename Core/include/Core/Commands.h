@@ -1,18 +1,6 @@
 /*********************************************************************
  * @file Commands.h
  * @brief 业务操作的具体命令
- *
- * 每个命令是"可执行、可撤销"的一次业务操作，持有它操作的对象与需要
- * 恢复的状态。命令由调用方创建，交出所有权给 CommandStack 执行。
- *
- * 三个方法职责不重叠，因此命令内部不需要"是否首次执行"的判据：
- * - Execute 首次执行，捕获恢复所需的状态
- * - Undo    撤销，恢复到执行前的状态
- * - Redo    重做，恢复到撤销前的状态
- *
- * 一条约束：命令的析构不得访问场景。场景析构时命令先被销毁，此时
- * 场景已处于半销毁状态。当前各命令析构只释放自身持有的实体，不访问
- * 场景，新增命令时须保持这一点。
  *********************************************************************/
 #pragma once
 
@@ -24,43 +12,101 @@
 #include "Core/CoreModule.h"
 #include "Core/EntityId.h"
 
+namespace Geometry
+{
+class Shape;
+struct Point;
+}
+
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 class Entity;
 class Scene;
 
 /**
- * @brief 添加一个默认尺寸与位置的长方体
+ * @brief 新增图元命令的骨架
  *
- * 尺寸与摆放规则由业务层决定，调用方只表达"要一个长方体"。
- * 标识在首次执行时铸造，撤销与重做期间保持不变。
+ * 承担标识铸造、摆放位置、实体入表与撤销重做，派生类只实现 BuildShape。
  */
-class CADPRACTICE_CORE_API AddBoxCommand final : public Command
+class CADPRACTICE_CORE_API AddPrimitiveCommand : public Command
 {
 public:
 	/**
 	 * @brief 构造命令
 	 * @param scene 目标场景，本命令只使用不拥有
 	 */
-	explicit AddBoxCommand(Scene& scene);
-	~AddBoxCommand() override;
+	explicit AddPrimitiveCommand(Scene& scene);
+	~AddPrimitiveCommand() override;
 
 	void Execute() override;
 	void Undo() override;
 	void Redo() override;
 
+protected:
+	/**
+	 * @brief 按摆放锚点构造图元
+	 * @param anchor 摆放锚点，语义由图元自己解释
+	 * @return 图元形状，构造失败时为空形状
+	 */
+	virtual Geometry::Shape BuildShape(const Geometry::Point& anchor) const = 0;
+
 private:
 	Scene& scene;
 	EntityId id = 0;
-	std::unique_ptr<Entity> entity;  // 空指针表示实体当前在场景里
+	std::unique_ptr<Entity> entity;
 };
 
-/**
- * @brief 移除一个业务实体
- *
- * 被移除的实体由本命令持有，撤销时按原标识放回，因此外部对该标识的
- * 引用继续有效。
- */
+/** @brief 添加长方体 */
+class CADPRACTICE_CORE_API AddBoxCommand final : public AddPrimitiveCommand
+{
+public:
+	explicit AddBoxCommand(Scene& scene);
+
+protected:
+	Geometry::Shape BuildShape(const Geometry::Point& anchor) const override;
+};
+
+/** @brief 添加圆柱 */
+class CADPRACTICE_CORE_API AddCylinderCommand final : public AddPrimitiveCommand
+{
+public:
+	explicit AddCylinderCommand(Scene& scene);
+
+protected:
+	Geometry::Shape BuildShape(const Geometry::Point& anchor) const override;
+};
+
+/** @brief 添加球 */
+class CADPRACTICE_CORE_API AddSphereCommand final : public AddPrimitiveCommand
+{
+public:
+	explicit AddSphereCommand(Scene& scene);
+
+protected:
+	Geometry::Shape BuildShape(const Geometry::Point& anchor) const override;
+};
+
+/** @brief 添加线段 */
+class CADPRACTICE_CORE_API AddLineCommand final : public AddPrimitiveCommand
+{
+public:
+	explicit AddLineCommand(Scene& scene);
+
+protected:
+	Geometry::Shape BuildShape(const Geometry::Point& anchor) const override;
+};
+
+/** @brief 添加矩形 */
+class CADPRACTICE_CORE_API AddRectangleCommand final : public AddPrimitiveCommand
+{
+public:
+	explicit AddRectangleCommand(Scene& scene);
+
+protected:
+	Geometry::Shape BuildShape(const Geometry::Point& anchor) const override;
+};
+
+/** @brief 移除一个实体，撤销时按原标识放回 */
 class CADPRACTICE_CORE_API RemoveEntityCommand final : public Command
 {
 public:
@@ -79,21 +125,13 @@ public:
 private:
 	Scene& scene;
 	EntityId id = 0;
-	std::unique_ptr<Entity> entity;  // 空指针表示实体当前在场景里
+	std::unique_ptr<Entity> entity;
 };
 
-/**
- * @brief 移除场景内全部业务实体
- *
- * 撤销时按原标识逐个放回，顺序与移除相反，保证标识与渲染挂载都恢复。
- */
+/** @brief 移除全部实体，撤销时按原标识逐个放回 */
 class CADPRACTICE_CORE_API ClearEntitiesCommand final : public Command
 {
 public:
-	/**
-	 * @brief 构造命令
-	 * @param scene 目标场景，本命令只使用不拥有
-	 */
 	explicit ClearEntitiesCommand(Scene& scene);
 	~ClearEntitiesCommand() override;
 
@@ -103,7 +141,7 @@ public:
 
 private:
 	Scene& scene;
-	std::vector<std::pair<EntityId, std::unique_ptr<Entity>>> entities;  // 空表示实体都在场景里
+	std::vector<std::pair<EntityId, std::unique_ptr<Entity>>> entities;
 };
 
 CADPRACTICE_CORE_NAMESPACE_END

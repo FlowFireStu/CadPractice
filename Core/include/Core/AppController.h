@@ -1,6 +1,6 @@
 /*********************************************************************
  * @file AppController.h
- * @brief 应用组装根，负责在各模块之间传递对象，不承载业务逻辑
+ * @brief 应用组装根，持有渲染器与场景
  *********************************************************************/
 #pragma once
 
@@ -13,12 +13,11 @@ namespace Render
 class Renderer;
 }
 
-
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 class Scene;
 
-/** @brief 应用控制器，持有并装配业务层与渲染层对象 */
+/** @brief 应用组装根，持有并装配业务层与渲染层对象 */
 class CADPRACTICE_CORE_API AppController
 {
 public:
@@ -28,10 +27,7 @@ public:
 	AppController(const AppController&) = delete;
 	AppController& operator=(const AppController&) = delete;
 
-	/**
-	 * @brief 取渲染器，供窗口层接入渲染视图
-	 * @return 渲染器指针，所有权归本对象
-	 */
+	/** @brief 取渲染器，供窗口层接入渲染视图 */
 	const Render::Renderer& GetRenderer() const;
 
 	Scene& GetScene();

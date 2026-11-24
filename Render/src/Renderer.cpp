@@ -19,16 +19,11 @@ CADPRACTICE_RENDER_NAMESPACE_BEGIN
 class Renderer::Impl
 {
 public:
-	/**
-	 * @brief 渲染对象表
-	 *
-	 * 只存 actor 就够了：转换链的其余环节由引用计数保活，不需要显式持有。
-	 * - actor 持有 mapper：vtkActor::SetMapper 内部 Register，见 vtkSetGet.h
-	 * - mapper 持有数据源：输入连接的执行体持有 producer 的智能指针
-	 * - 数据源持有引擎形状包装：IVtkTools_ShapeDataSource 的 myOccShape 成员
-	 */
 	vtkSmartPointer<vtkRenderer> renderer = vtkSmartPointer<vtkRenderer>::New();
+
+	/** @brief 只存 actor：mapper、数据源与形状包装由引用计数保活 */
 	std::map<RenderHandle, vtkSmartPointer<vtkActor>> actors;
+
 	RenderHandle nextHandle = 1;
 };
 
