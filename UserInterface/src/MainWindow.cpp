@@ -2,10 +2,15 @@
 
 #include <QVTKOpenGLNativeWidget.h>
 
+#include <memory>
+#include <utility>
+
 #include <vtkGenericOpenGLRenderWindow.h>
 #include <vtkRenderer.h>
 
 #include "Core/AppController.h"
+#include "Core/CommandStack.h"
+#include "Core/Commands.h"
 #include "Core/Scene.h"
 #include "Render/Renderer.h"
 #include "Render/VtkRendererAccess.h"
@@ -18,6 +23,9 @@ class MainWindow::Impl
 public:
 	explicit Impl(std::shared_ptr<Core::AppController> controller);
 
+	/** @brief 重绘渲染视图 */
+	void Render();
+
 	std::shared_ptr<Core::AppController> controller;
 	QVTKOpenGLNativeWidget* vtkWidget = nullptr;
 };
@@ -29,6 +37,11 @@ MainWindow::Impl::Impl(std::shared_ptr<Core::AppController> controller)
 	{
 		this->controller = std::make_shared<Core::AppController>();
 	}
+}
+
+void MainWindow::Impl::Render()
+{
+	vtkWidget->renderWindow()->Render();
 }
 
 MainWindow::MainWindow(QWidget* parent)
@@ -54,15 +67,29 @@ MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget*
 
 	connect(ui->actionAddBox, &QAction::triggered, this, [this]()
 		{
-			pImpl->controller->GetScene().AddDefaultBox();
-			pImpl->controller->GetScene().FitView();
-			pImpl->vtkWidget->renderWindow()->Render();
+			Core::Scene& scene = pImpl->controller->GetScene();
+			scene.GetCommandStack().Execute(std::make_unique<Core::AddBoxCommand>(scene));
+			scene.FitView();
+			pImpl->Render();
 		});
 
 	connect(ui->actionClearAll, &QAction::triggered, this, [this]()
 		{
-			pImpl->controller->GetScene().ClearEntities();
-			pImpl->vtkWidget->renderWindow()->Render();
+			Core::Scene& scene = pImpl->controller->GetScene();
+			scene.GetCommandStack().Execute(std::make_unique<Core::ClearEntitiesCommand>(scene));
+			pImpl->Render();
+		});
+
+	connect(ui->actionUndo, &QAction::triggered, this, [this]()
+		{
+			pImpl->controller->GetScene().GetCommandStack().Undo();
+			pImpl->Render();
+		});
+
+	connect(ui->actionRedo, &QAction::triggered, this, [this]()
+		{
+			pImpl->controller->GetScene().GetCommandStack().Redo();
+			pImpl->Render();
 		});
 }
 

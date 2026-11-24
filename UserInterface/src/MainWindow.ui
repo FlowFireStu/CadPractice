@@ -36,7 +36,15 @@
     <addaction name="actionAddBox"/>
     <addaction name="actionClearAll"/>
    </widget>
+   <widget class="QMenu" name="menuEdit">
+    <property name="title">
+     <string>编辑</string>
+    </property>
+    <addaction name="actionUndo"/>
+    <addaction name="actionRedo"/>
+   </widget>
    <addaction name="menuGeometry"/>
+   <addaction name="menuEdit"/>
   </widget>
   <action name="actionAddBox">
    <property name="text">
@@ -49,6 +57,22 @@
   <action name="actionClearAll">
    <property name="text">
     <string>清空</string>
+   </property>
+  </action>
+  <action name="actionUndo">
+   <property name="text">
+    <string>撤销</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Z</string>
+   </property>
+  </action>
+  <action name="actionRedo">
+   <property name="text">
+    <string>重做</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Y</string>
    </property>
   </action>
  </widget>

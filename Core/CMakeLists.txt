@@ -1,9 +1,16 @@
 add_library(Core SHARED
-	include/Core/CoreModule.h
 	include/Core/AppController.h
+	include/Core/Command.h
+	include/Core/CommandStack.h
+	include/Core/Commands.h
+	include/Core/CoreModule.h
 	include/Core/EntityId.h
 	include/Core/Scene.h
 	src/AppController.cpp
+	src/CommandStack.cpp
+	src/Commands.cpp
+	src/Entity.cpp
+	src/Entity.h
 	src/Scene.cpp
 )
 
