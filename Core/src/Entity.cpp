@@ -16,14 +16,14 @@ const Geometry::Shape& Entity::GetShape() const
 	return shape;
 }
 
-void Entity::AttachTo(Render::Renderer& renderer)
+void Entity::AttachToRenderer(Render::Renderer& renderer)
 {
-	DetachFrom(renderer);
+	DetachFromRenderer(renderer);
 
 	handle = renderer.AddShape(shape);
 }
 
-void Entity::DetachFrom(Render::Renderer& renderer)
+void Entity::DetachFromRenderer(Render::Renderer& renderer)
 {
 	if (!handle.has_value())
 		return;
@@ -32,7 +32,7 @@ void Entity::DetachFrom(Render::Renderer& renderer)
 	handle.reset();
 }
 
-bool Entity::IsAttached() const
+bool Entity::IsAttachedToRenderer() const
 {
 	return handle.has_value();
 }

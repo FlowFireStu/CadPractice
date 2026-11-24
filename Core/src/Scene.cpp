@@ -58,7 +58,7 @@ EntityId Scene::AddEntity(std::unique_ptr<Entity> entity)
 {
 	const EntityId id = pImpl->nextId++;
 
-	entity->AttachTo(pImpl->renderer);
+	entity->AttachToRenderer(pImpl->renderer);
 	pImpl->entities.emplace(id, std::move(entity));
 
 	return id;
@@ -70,13 +70,13 @@ void Scene::ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity)
 		return;
 
 	// 先挂载再入表：此时 entity 还在手里，不必为取回指针再查一次容器。
-	entity->AttachTo(pImpl->renderer);
+	entity->AttachToRenderer(pImpl->renderer);
 
 	const auto it = pImpl->entities.find(id);
 
 	if (it != pImpl->entities.end())
 	{
-		it->second->DetachFrom(pImpl->renderer);
+		it->second->DetachFromRenderer(pImpl->renderer);
 		it->second = std::move(entity);
 	}
 	else
@@ -93,7 +93,7 @@ std::unique_ptr<Entity> Scene::TakeEntity(EntityId id)
 		return nullptr;
 
 	std::unique_ptr<Entity> entity = std::move(it->second);
-	entity->DetachFrom(pImpl->renderer);
+	entity->DetachFromRenderer(pImpl->renderer);
 
 	pImpl->entities.erase(it);
 

@@ -53,19 +53,19 @@ public:
 	 * @brief 挂载到渲染器；已挂载则先摘除再重新挂载
 	 * @param renderer 渲染器，本对象只使用不拥有
 	 */
-	void AttachTo(Render::Renderer& renderer);
+	void AttachToRenderer(Render::Renderer& renderer);
 
 	/**
 	 * @brief 从渲染器摘除；未挂载时什么也不做
 	 * @param renderer 渲染器，本对象只使用不拥有
 	 */
-	void DetachFrom(Render::Renderer& renderer);
+	void DetachFromRenderer(Render::Renderer& renderer);
 
 	/**
 	 * @brief 是否处于挂载状态
 	 * @return 已挂载为 true
 	 */
-	bool IsAttached() const;
+	bool IsAttachedToRenderer() const;
 
 private:
 	Geometry::Shape shape;

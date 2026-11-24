@@ -26,6 +26,11 @@ public:
 	/** @brief 重绘渲染视图 */
 	void Render();
 
+	void OnActionAddBoxTriggered();
+	void OnActionClearAllTriggered();
+	void OnActionUndoTriggered();
+	void OnActionRedoTriggered();
+
 	std::shared_ptr<Core::AppController> controller;
 	QVTKOpenGLNativeWidget* vtkWidget = nullptr;
 };
@@ -42,6 +47,35 @@ MainWindow::Impl::Impl(std::shared_ptr<Core::AppController> controller)
 void MainWindow::Impl::Render()
 {
 	vtkWidget->renderWindow()->Render();
+}
+
+void MainWindow::Impl::OnActionAddBoxTriggered()
+{
+	Core::Scene& scene = controller->GetScene();
+	scene.GetCommandStack().Execute(std::make_unique<Core::AddBoxCommand>(scene));
+	scene.FitView();
+	Render();
+}
+
+void MainWindow::Impl::OnActionClearAllTriggered()
+{
+	Core::Scene& scene = controller->GetScene();
+	scene.GetCommandStack().Execute(std::make_unique<Core::ClearEntitiesCommand>(scene));
+	Render();
+}
+
+void MainWindow::Impl::OnActionUndoTriggered()
+{
+	Core::Scene& scene = controller->GetScene();
+	scene.GetCommandStack().Undo();
+	Render();
+}
+
+void MainWindow::Impl::OnActionRedoTriggered()
+{
+	Core::Scene& scene = controller->GetScene();
+	scene.GetCommandStack().Redo();
+	Render();
 }
 
 MainWindow::MainWindow(QWidget* parent)
@@ -65,32 +99,10 @@ MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget*
 
 	pImpl->vtkWidget->setRenderWindow(renderWindow);
 
-	connect(ui->actionAddBox, &QAction::triggered, this, [this]()
-		{
-			Core::Scene& scene = pImpl->controller->GetScene();
-			scene.GetCommandStack().Execute(std::make_unique<Core::AddBoxCommand>(scene));
-			scene.FitView();
-			pImpl->Render();
-		});
-
-	connect(ui->actionClearAll, &QAction::triggered, this, [this]()
-		{
-			Core::Scene& scene = pImpl->controller->GetScene();
-			scene.GetCommandStack().Execute(std::make_unique<Core::ClearEntitiesCommand>(scene));
-			pImpl->Render();
-		});
-
-	connect(ui->actionUndo, &QAction::triggered, this, [this]()
-		{
-			pImpl->controller->GetScene().GetCommandStack().Undo();
-			pImpl->Render();
-		});
-
-	connect(ui->actionRedo, &QAction::triggered, this, [this]()
-		{
-			pImpl->controller->GetScene().GetCommandStack().Redo();
-			pImpl->Render();
-		});
+	connect(ui->actionAddBox, &QAction::triggered, this, [this] { pImpl->OnActionAddBoxTriggered(); });
+	connect(ui->actionClearAll, &QAction::triggered, this, [this] { pImpl->OnActionClearAllTriggered(); });
+	connect(ui->actionUndo, &QAction::triggered, this, [this] { pImpl->OnActionUndoTriggered(); });
+	connect(ui->actionRedo, &QAction::triggered, this, [this] { pImpl->OnActionRedoTriggered(); });
 }
 
 MainWindow::~MainWindow() = default;
