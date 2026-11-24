@@ -13,7 +13,7 @@
 #include "Core/Commands.h"
 #include "Core/Scene.h"
 #include "Render/Renderer.h"
-#include "Render/VtkRendererAccess.h"
+#include "Render/detail/VtkRendererAccess.h"
 #include "ui_MainWindow.h"
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN

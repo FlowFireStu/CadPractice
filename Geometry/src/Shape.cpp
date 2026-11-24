@@ -5,7 +5,7 @@
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopoDS_Shape.hxx>
 
-#include "Geometry/OcctShapeAccess.h"
+#include "Geometry/detail/OcctShapeAccess.h"
 
 CADPRACTICE_GEOMETRY_NAMESPACE_BEGIN
 

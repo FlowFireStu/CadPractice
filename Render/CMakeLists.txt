@@ -12,7 +12,7 @@ add_library(Render SHARED
 	include/Render/RenderModule.h
 	include/Render/RenderHandle.h
 	include/Render/Renderer.h
-	include/Render/VtkRendererAccess.h
+	include/Render/detail/VtkRendererAccess.h
 	src/Renderer.cpp
 )
 

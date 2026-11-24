@@ -11,8 +11,8 @@
 #include <IVtkOCC_Shape.hxx>
 #include <IVtkTools_ShapeDataSource.hxx>
 
-#include "Geometry/OcctShapeAccess.h"
-#include "Render/VtkRendererAccess.h"
+#include "Geometry/detail/OcctShapeAccess.h"
+#include "Render/detail/VtkRendererAccess.h"
 
 CADPRACTICE_RENDER_NAMESPACE_BEGIN
 
