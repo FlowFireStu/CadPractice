@@ -11,8 +11,8 @@ namespace
 }
 
 Placement::Placement(const Point& position, const Direction& normal, const Direction& referenceAxis)
-	: position(position)
-	, zDirection(normal)
+	: m_position(position)
+	, m_zDirection(normal)
 {
 	if (!normal.IsValid() || !referenceAxis.IsValid())
 		return;
@@ -37,34 +37,34 @@ Placement::Placement(const Point& position, const Direction& normal, const Direc
 	if (!axisY.IsValid())
 		return;
 
-	xDirection = axisX;
-	yDirection = axisY;
-	valid = true;
+	m_xDirection = axisX;
+	m_yDirection = axisY;
+	m_valid = true;
 }
 
 const Point& Placement::Position() const
 {
-	return position;
+	return m_position;
 }
 
 const Direction& Placement::XDirection() const
 {
-	return xDirection;
+	return m_xDirection;
 }
 
 const Direction& Placement::YDirection() const
 {
-	return yDirection;
+	return m_yDirection;
 }
 
 const Direction& Placement::ZDirection() const
 {
-	return zDirection;
+	return m_zDirection;
 }
 
 bool Placement::IsValid() const
 {
-	return valid;
+	return m_valid;
 }
 
 CADPRACTICE_GEOMETRY_NAMESPACE_END

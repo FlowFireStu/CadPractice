@@ -16,9 +16,9 @@ Direction::Direction(double x, double y, double z)
 
 	const double length = vector.Length();
 
-	this->x = x / length;
-	this->y = y / length;
-	this->z = z / length;
+	m_x = x / length;
+	m_y = y / length;
+	m_z = z / length;
 }
 
 Direction::Direction(const Vector& vector)
@@ -28,27 +28,27 @@ Direction::Direction(const Vector& vector)
 
 double Direction::X() const
 {
-	return x;
+	return m_x;
 }
 
 double Direction::Y() const
 {
-	return y;
+	return m_y;
 }
 
 double Direction::Z() const
 {
-	return z;
+	return m_z;
 }
 
 bool Direction::IsValid() const
 {
-	return !Vector(x, y, z).IsZero();
+	return !Vector(m_x, m_y, m_z).IsZero();
 }
 
 Vector Direction::ToVector() const
 {
-	return Vector(x, y, z);
+	return Vector(m_x, m_y, m_z);
 }
 
 CADPRACTICE_GEOMETRY_NAMESPACE_END

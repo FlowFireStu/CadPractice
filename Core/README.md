@@ -58,8 +58,8 @@ std::map<EntityId, std::unique_ptr<Entity>> entities;
 // Core/src/Entity.h
 class Entity
 {
-	Geometry::Shape shape;
-	std::optional<Render::RenderHandle> handle;  // 有值 = 已挂载
+	Geometry::Shape m_shape;
+	std::optional<Render::RenderHandle> m_handle;  // 有值 = 已挂载
 };
 ```
 

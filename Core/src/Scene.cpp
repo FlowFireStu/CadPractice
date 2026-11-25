@@ -33,7 +33,7 @@ Scene::Impl::Impl(Render::Renderer& renderer)
 }
 
 Scene::Scene(Render::Renderer& renderer)
-	: pImpl(std::make_unique<Impl>(renderer))
+	: m_impl(std::make_unique<Impl>(renderer))
 {
 }
 
@@ -41,15 +41,15 @@ Scene::~Scene() = default;
 
 CommandStack& Scene::GetCommandStack()
 {
-	return pImpl->commandStack;
+	return m_impl->commandStack;
 }
 
 EntityId Scene::AddEntity(std::unique_ptr<Entity> entity)
 {
-	const EntityId id = pImpl->nextId++;
+	const EntityId id = m_impl->nextId++;
 
-	entity->AttachToRenderer(pImpl->renderer);
-	pImpl->entities.emplace(id, std::move(entity));
+	entity->AttachToRenderer(m_impl->renderer);
+	m_impl->entities.emplace(id, std::move(entity));
 
 	return id;
 }
@@ -60,32 +60,32 @@ void Scene::ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity)
 		return;
 
 	// 先挂载再入表，此时 entity 还在手里
-	entity->AttachToRenderer(pImpl->renderer);
+	entity->AttachToRenderer(m_impl->renderer);
 
-	const auto it = pImpl->entities.find(id);
+	const auto it = m_impl->entities.find(id);
 
-	if (it != pImpl->entities.end())
+	if (it != m_impl->entities.end())
 	{
-		it->second->DetachFromRenderer(pImpl->renderer);
+		it->second->DetachFromRenderer(m_impl->renderer);
 		it->second = std::move(entity);
 	}
 	else
 	{
-		pImpl->entities.emplace(id, std::move(entity));
+		m_impl->entities.emplace(id, std::move(entity));
 	}
 }
 
 std::unique_ptr<Entity> Scene::TakeEntity(EntityId id)
 {
-	const auto it = pImpl->entities.find(id);
+	const auto it = m_impl->entities.find(id);
 
-	if (it == pImpl->entities.end())
+	if (it == m_impl->entities.end())
 		return nullptr;
 
 	std::unique_ptr<Entity> entity = std::move(it->second);
-	entity->DetachFromRenderer(pImpl->renderer);
+	entity->DetachFromRenderer(m_impl->renderer);
 
-	pImpl->entities.erase(it);
+	m_impl->entities.erase(it);
 
 	return entity;
 }
@@ -93,9 +93,9 @@ std::unique_ptr<Entity> Scene::TakeEntity(EntityId id)
 std::vector<EntityId> Scene::GetEntityIds() const
 {
 	std::vector<EntityId> ids;
-	ids.reserve(pImpl->entities.size());
+	ids.reserve(m_impl->entities.size());
 
-	for (const auto& entry : pImpl->entities)
+	for (const auto& entry : m_impl->entities)
 	{
 		ids.push_back(entry.first);
 	}
@@ -105,17 +105,17 @@ std::vector<EntityId> Scene::GetEntityIds() const
 
 std::size_t Scene::GetCount() const
 {
-	return pImpl->entities.size();
+	return m_impl->entities.size();
 }
 
 std::uint64_t Scene::AcquirePlacementOrdinal()
 {
-	return pImpl->nextPlacementOrdinal++;
+	return m_impl->nextPlacementOrdinal++;
 }
 
 void Scene::FitView()
 {
-	pImpl->renderer.ResetCamera();
+	m_impl->renderer.ResetCamera();
 }
 
 CADPRACTICE_CORE_NAMESPACE_END

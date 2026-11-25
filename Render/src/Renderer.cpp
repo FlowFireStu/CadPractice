@@ -28,7 +28,7 @@ public:
 };
 
 Renderer::Renderer()
-	: pImpl(std::make_unique<Impl>())
+	: m_impl(std::make_unique<Impl>())
 {
 }
 
@@ -48,47 +48,47 @@ RenderHandle Renderer::AddShape(const Geometry::Shape& shape)
 	vtkSmartPointer<vtkActor> actor = vtkSmartPointer<vtkActor>::New();
 	actor->SetMapper(mapper);
 
-	const RenderHandle handle = pImpl->nextHandle++;
-	pImpl->actors.emplace(handle, actor);
+	const RenderHandle handle = m_impl->nextHandle++;
+	m_impl->actors.emplace(handle, actor);
 
-	pImpl->renderer->AddActor(actor);
+	m_impl->renderer->AddActor(actor);
 
 	return handle;
 }
 
 bool Renderer::RemoveObject(RenderHandle handle)
 {
-	const auto it = pImpl->actors.find(handle);
+	const auto it = m_impl->actors.find(handle);
 
-	if (it == pImpl->actors.end())
+	if (it == m_impl->actors.end())
 	{
 		return false;
 	}
 
-	pImpl->renderer->RemoveActor(it->second);
-	pImpl->actors.erase(it);
+	m_impl->renderer->RemoveActor(it->second);
+	m_impl->actors.erase(it);
 
 	return true;
 }
 
 void Renderer::ClearObjects()
 {
-	for (const auto& entry : pImpl->actors)
+	for (const auto& entry : m_impl->actors)
 	{
-		pImpl->renderer->RemoveActor(entry.second);
+		m_impl->renderer->RemoveActor(entry.second);
 	}
 
-	pImpl->actors.clear();
+	m_impl->actors.clear();
 }
 
 void Renderer::ResetCamera()
 {
-	pImpl->renderer->ResetCamera();
+	m_impl->renderer->ResetCamera();
 }
 
 vtkRenderer* RendererAccess::GetVtkRenderer(const Renderer& renderer)
 {
-	return renderer.pImpl->renderer;
+	return renderer.m_impl->renderer;
 }
 
 CADPRACTICE_RENDER_NAMESPACE_END

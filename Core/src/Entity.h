@@ -46,8 +46,8 @@ public:
 	bool IsAttachedToRenderer() const;
 
 private:
-	Geometry::Shape shape;
-	std::optional<Render::RenderHandle> handle;
+	Geometry::Shape m_shape;
+	std::optional<Render::RenderHandle> m_handle;
 };
 
 CADPRACTICE_CORE_NAMESPACE_END

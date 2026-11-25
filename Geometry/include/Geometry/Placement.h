@@ -45,11 +45,11 @@ public:
 	bool IsValid() const;
 
 private:
-	Point position;
-	Direction xDirection;
-	Direction yDirection;
-	Direction zDirection;
-	bool valid = false;
+	Point m_position;
+	Direction m_xDirection;
+	Direction m_yDirection;
+	Direction m_zDirection;
+	bool m_valid = false;
 };
 
 CADPRACTICE_GEOMETRY_NAMESPACE_END

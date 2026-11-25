@@ -46,9 +46,9 @@ public:
 	Vector ToVector() const;
 
 private:
-	double x = 0.0;
-	double y = 0.0;
-	double z = 0.0;
+	double m_x = 0.0;
+	double m_y = 0.0;
+	double m_z = 0.0;
 };
 
 CADPRACTICE_GEOMETRY_NAMESPACE_END

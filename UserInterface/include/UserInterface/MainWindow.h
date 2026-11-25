@@ -43,8 +43,8 @@ public:
 
 private:
 	class Impl;
-	std::unique_ptr<Ui::MainWindowUi> ui;
-	std::shared_ptr<Impl> pImpl;
+	std::unique_ptr<Ui::MainWindowUi> m_ui;
+	std::shared_ptr<Impl> m_impl;
 };
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

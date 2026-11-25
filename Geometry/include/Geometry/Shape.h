@@ -51,7 +51,7 @@ private:
 	Shape();
 
 	class Impl;
-	std::unique_ptr<Impl> pImpl;
+	std::unique_ptr<Impl> m_impl;
 };
 
 CADPRACTICE_GEOMETRY_NAMESPACE_END

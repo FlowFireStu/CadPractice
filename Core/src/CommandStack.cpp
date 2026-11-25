@@ -27,7 +27,7 @@ CommandStack::Impl::Impl(std::size_t capacity)
 }
 
 CommandStack::CommandStack(std::size_t capacity)
-	: pImpl(std::make_unique<Impl>(capacity))
+	: m_impl(std::make_unique<Impl>(capacity))
 {
 }
 
@@ -40,53 +40,53 @@ void CommandStack::Execute(std::unique_ptr<Command> command)
 
 	command->Execute();
 
-	pImpl->undoStack.push_back(std::move(command));
-	pImpl->redoStack.clear();
+	m_impl->undoStack.push_back(std::move(command));
+	m_impl->redoStack.clear();
 
 	// 超出容量时丢弃最旧的记录。用 vector 而非 deque 是为了保持元素连续，
 	// 删除头部是低频操作（每次只删一条），代价可接受。
-	while (pImpl->undoStack.size() > pImpl->capacity)
+	while (m_impl->undoStack.size() > m_impl->capacity)
 	{
-		pImpl->undoStack.erase(pImpl->undoStack.begin());
+		m_impl->undoStack.erase(m_impl->undoStack.begin());
 	}
 }
 
 bool CommandStack::Undo()
 {
-	if (pImpl->undoStack.empty())
+	if (m_impl->undoStack.empty())
 		return false;
 
-	std::unique_ptr<Command> command = std::move(pImpl->undoStack.back());
-	pImpl->undoStack.pop_back();
+	std::unique_ptr<Command> command = std::move(m_impl->undoStack.back());
+	m_impl->undoStack.pop_back();
 
 	command->Undo();
-	pImpl->redoStack.push_back(std::move(command));
+	m_impl->redoStack.push_back(std::move(command));
 
 	return true;
 }
 
 bool CommandStack::Redo()
 {
-	if (pImpl->redoStack.empty())
+	if (m_impl->redoStack.empty())
 		return false;
 
-	std::unique_ptr<Command> command = std::move(pImpl->redoStack.back());
-	pImpl->redoStack.pop_back();
+	std::unique_ptr<Command> command = std::move(m_impl->redoStack.back());
+	m_impl->redoStack.pop_back();
 
 	command->Redo();
-	pImpl->undoStack.push_back(std::move(command));
+	m_impl->undoStack.push_back(std::move(command));
 
 	return true;
 }
 
 bool CommandStack::CanUndo() const
 {
-	return !pImpl->undoStack.empty();
+	return !m_impl->undoStack.empty();
 }
 
 bool CommandStack::CanRedo() const
 {
-	return !pImpl->redoStack.empty();
+	return !m_impl->redoStack.empty();
 }
 
 CADPRACTICE_CORE_NAMESPACE_END

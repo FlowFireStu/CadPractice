@@ -49,12 +49,12 @@ public:
 };
 
 Shape::Shape()
-	: pImpl(std::make_unique<Impl>())
+	: m_impl(std::make_unique<Impl>())
 {
 }
 
 Shape::Shape(const Shape& other)
-	: pImpl(std::make_unique<Impl>(*other.pImpl))
+	: m_impl(std::make_unique<Impl>(*other.m_impl))
 {
 }
 
@@ -62,28 +62,28 @@ Shape& Shape::operator=(const Shape& other)
 {
 	if (this != &other)
 	{
-		*pImpl = *other.pImpl;
+		*m_impl = *other.m_impl;
 	}
 
 	return *this;
 }
 
 Shape::Shape(Shape&& other) noexcept
-	: pImpl(std::move(other.pImpl))
+	: m_impl(std::move(other.m_impl))
 {
-	// 把源对象重建为有效的空形状：其 pImpl 始终有效，移动后继续查询不会崩溃。
+	// 把源对象重建为有效的空形状：其 m_impl 始终有效，移动后继续查询不会崩溃。
 	// 重建需要一次分配，而本函数为 noexcept，分配失败时进程终止——这是刻意接受的代价。
-	other.pImpl = std::make_unique<Impl>();
+	other.m_impl = std::make_unique<Impl>();
 }
 
 Shape& Shape::operator=(Shape&& other) noexcept
 {
 	if (this != &other)
 	{
-		pImpl = std::move(other.pImpl);
+		m_impl = std::move(other.m_impl);
 
 		// 同移动构造：源对象重建为有效的空形状，不做"移动后不可再用"的约定。
-		other.pImpl = std::make_unique<Impl>();
+		other.m_impl = std::make_unique<Impl>();
 	}
 
 	return *this;
@@ -93,23 +93,23 @@ Shape::~Shape() = default;
 
 ShapeType Shape::GetType() const
 {
-	if (pImpl->occtShape.IsNull())
+	if (m_impl->occtShape.IsNull())
 		return ShapeType::Unknown;
 
-	return ToShapeType(pImpl->occtShape.ShapeType());
+	return ToShapeType(m_impl->occtShape.ShapeType());
 }
 
 Shape ShapeAccess::CreateShape(const TopoDS_Shape& occtShape)
 {
 	Shape shape;
-	shape.pImpl->occtShape = occtShape;
+	shape.m_impl->occtShape = occtShape;
 
 	return shape;
 }
 
 const TopoDS_Shape& ShapeAccess::GetOcctShape(const Shape& shape)
 {
-	return shape.pImpl->occtShape;
+	return shape.m_impl->occtShape;
 }
 
 CADPRACTICE_GEOMETRY_NAMESPACE_END

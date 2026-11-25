@@ -15,7 +15,7 @@ public:
 };
 
 AppController::AppController()
-	: pImpl(std::make_unique<Impl>())
+	: m_impl(std::make_unique<Impl>())
 {
 }
 
@@ -23,12 +23,12 @@ AppController::~AppController() = default;
 
 const Render::Renderer& AppController::GetRenderer() const
 {
-	return pImpl->renderer;
+	return m_impl->renderer;
 }
 
 Scene& AppController::GetScene()
 {
-	return pImpl->scene;
+	return m_impl->scene;
 }
 
 CADPRACTICE_CORE_NAMESPACE_END

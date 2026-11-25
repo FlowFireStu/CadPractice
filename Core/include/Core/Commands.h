@@ -51,9 +51,9 @@ protected:
 	virtual Geometry::Shape BuildShape(const Geometry::Point& anchor) const = 0;
 
 private:
-	Scene& scene;
-	EntityId id = 0;
-	std::unique_ptr<Entity> entity;
+	Scene& m_scene;
+	EntityId m_id = 0;
+	std::unique_ptr<Entity> m_entity;
 };
 
 /** @brief 添加长方体 */
@@ -123,9 +123,9 @@ public:
 	void Redo() override;
 
 private:
-	Scene& scene;
-	EntityId id = 0;
-	std::unique_ptr<Entity> entity;
+	Scene& m_scene;
+	EntityId m_id = 0;
+	std::unique_ptr<Entity> m_entity;
 };
 
 /** @brief 移除全部实体，撤销时按原标识逐个放回 */
@@ -140,8 +140,8 @@ public:
 	void Redo() override;
 
 private:
-	Scene& scene;
-	std::vector<std::pair<EntityId, std::unique_ptr<Entity>>> entities;
+	Scene& m_scene;
+	std::vector<std::pair<EntityId, std::unique_ptr<Entity>>> m_entities;
 };
 
 CADPRACTICE_CORE_NAMESPACE_END

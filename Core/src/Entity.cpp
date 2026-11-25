@@ -7,34 +7,34 @@
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 Entity::Entity(Geometry::Shape shape)
-	: shape(std::move(shape))
+	: m_shape(std::move(shape))
 {
 }
 
 const Geometry::Shape& Entity::GetShape() const
 {
-	return shape;
+	return m_shape;
 }
 
 void Entity::AttachToRenderer(Render::Renderer& renderer)
 {
 	DetachFromRenderer(renderer);
 
-	handle = renderer.AddShape(shape);
+	m_handle = renderer.AddShape(m_shape);
 }
 
 void Entity::DetachFromRenderer(Render::Renderer& renderer)
 {
-	if (!handle.has_value())
+	if (!m_handle.has_value())
 		return;
 
-	renderer.RemoveObject(*handle);
-	handle.reset();
+	renderer.RemoveObject(*m_handle);
+	m_handle.reset();
 }
 
 bool Entity::IsAttachedToRenderer() const
 {
-	return handle.has_value();
+	return m_handle.has_value();
 }
 
 CADPRACTICE_CORE_NAMESPACE_END

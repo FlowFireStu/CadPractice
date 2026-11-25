@@ -51,7 +51,7 @@ namespace
 }
 
 AddPrimitiveCommand::AddPrimitiveCommand(Scene& scene)
-	: scene(scene)
+	: m_scene(scene)
 {
 }
 
@@ -60,10 +60,10 @@ AddPrimitiveCommand::~AddPrimitiveCommand() = default;
 void AddPrimitiveCommand::Execute()
 {
 	// 标识非零表示已执行过，重复执行会留下无人记录的实体
-	if (id != 0)
+	if (m_id != 0)
 		return;
 
-	const Geometry::Point anchor = AnchorOf(scene.AcquirePlacementOrdinal());
+	const Geometry::Point anchor = AnchorOf(m_scene.AcquirePlacementOrdinal());
 	Geometry::Shape shape = BuildShape(anchor);
 
 	// 构造失败时不入场景。CommandStack 无法得知本次执行没做任何事，这条命令
@@ -71,24 +71,24 @@ void AddPrimitiveCommand::Execute()
 	if (shape.GetType() == Geometry::ShapeType::Unknown)
 		return;
 
-	id = scene.AddEntity(std::make_unique<Entity>(std::move(shape)));
+	m_id = m_scene.AddEntity(std::make_unique<Entity>(std::move(shape)));
 }
 
 void AddPrimitiveCommand::Undo()
 {
-	if (entity != nullptr)
+	if (m_entity != nullptr)
 		return;
 
-	entity = scene.TakeEntity(id);
+	m_entity = m_scene.TakeEntity(m_id);
 }
 
 void AddPrimitiveCommand::Redo()
 {
-	if (entity == nullptr)
+	if (m_entity == nullptr)
 		return;
 
-	scene.ReplaceEntity(id, std::move(entity));
-	entity.reset();
+	m_scene.ReplaceEntity(m_id, std::move(m_entity));
+	m_entity.reset();
 }
 
 AddBoxCommand::AddBoxCommand(Scene& scene)
@@ -153,8 +153,8 @@ Geometry::Shape AddRectangleCommand::BuildShape(const Geometry::Point& anchor) c
 }
 
 RemoveEntityCommand::RemoveEntityCommand(Scene& scene, EntityId id)
-	: scene(scene)
-	, id(id)
+	: m_scene(scene)
+	, m_id(id)
 {
 }
 
@@ -162,19 +162,19 @@ RemoveEntityCommand::~RemoveEntityCommand() = default;
 
 void RemoveEntityCommand::Execute()
 {
-	if (entity != nullptr)
+	if (m_entity != nullptr)
 		return;
 
-	entity = scene.TakeEntity(id);
+	m_entity = m_scene.TakeEntity(m_id);
 }
 
 void RemoveEntityCommand::Undo()
 {
-	if (entity == nullptr)
+	if (m_entity == nullptr)
 		return;
 
-	scene.ReplaceEntity(id, std::move(entity));
-	entity.reset();
+	m_scene.ReplaceEntity(m_id, std::move(m_entity));
+	m_entity.reset();
 }
 
 void RemoveEntityCommand::Redo()
@@ -183,7 +183,7 @@ void RemoveEntityCommand::Redo()
 }
 
 ClearEntitiesCommand::ClearEntitiesCommand(Scene& scene)
-	: scene(scene)
+	: m_scene(scene)
 {
 }
 
@@ -192,27 +192,27 @@ ClearEntitiesCommand::~ClearEntitiesCommand() = default;
 void ClearEntitiesCommand::Execute()
 {
 	// 已经取走过实体时不再重复取：那会先销毁手里这批实体，它们再也放不回去。
-	if (!entities.empty())
+	if (!m_entities.empty())
 		return;
 
-	for (const EntityId id : scene.GetEntityIds())
+	for (const EntityId id : m_scene.GetEntityIds())
 	{
-		entities.emplace_back(id, scene.TakeEntity(id));
+		m_entities.emplace_back(id, m_scene.TakeEntity(id));
 	}
 }
 
 void ClearEntitiesCommand::Undo()
 {
-	if (entities.empty())
+	if (m_entities.empty())
 		return;
 
 	// 逆序放回：移除时是升序，放回时逆序，与容器操作的实际顺序对称。
-	for (auto it = entities.rbegin(); it != entities.rend(); ++it)
+	for (auto it = m_entities.rbegin(); it != m_entities.rend(); ++it)
 	{
-		scene.ReplaceEntity(it->first, std::move(it->second));
+		m_scene.ReplaceEntity(it->first, std::move(it->second));
 	}
 
-	entities.clear();
+	m_entities.clear();
 }
 
 void ClearEntitiesCommand::Redo()

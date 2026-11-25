@@ -55,7 +55,7 @@ public:
 
 private:
 	class Impl;
-	std::unique_ptr<Impl> pImpl;
+	std::unique_ptr<Impl> m_impl;
 };
 
 CADPRACTICE_RENDER_NAMESPACE_END

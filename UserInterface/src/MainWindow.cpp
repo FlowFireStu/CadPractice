@@ -1,12 +1,11 @@
 #include "UserInterface/MainWindow.h"
 
-#include <QVTKOpenGLNativeWidget.h>
-
 #include <memory>
 #include <utility>
 #include <vector>
 
 #include <QInputDialog>
+#include <QVTKOpenGLNativeWidget.h>
 #include <vtkGenericOpenGLRenderWindow.h>
 #include <vtkRenderer.h>
 
@@ -157,29 +156,29 @@ MainWindow::MainWindow(QWidget* parent)
 
 MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget* parent)
 	: QMainWindow(parent)
-	, ui(new Ui::MainWindowUi)
-	, pImpl(std::make_unique<Impl>(std::move(controller)))
+	, m_ui(new Ui::MainWindowUi)
+	, m_impl(std::make_unique<Impl>(std::move(controller)))
 {
-	ui->setupUi(this);
+	m_ui->setupUi(this);
 
 	auto renderWindow = vtkNew<vtkGenericOpenGLRenderWindow>();
-	vtkRenderer* renderer = Render::RendererAccess::GetVtkRenderer(pImpl->controller->GetRenderer());
+	vtkRenderer* renderer = Render::RendererAccess::GetVtkRenderer(m_impl->controller->GetRenderer());
 	renderWindow->AddRenderer(renderer);
 
-	pImpl->vtkWidget = new QVTKOpenGLNativeWidget(ui->centralWidget);
-	ui->renderLayout->addWidget(pImpl->vtkWidget);
+	m_impl->vtkWidget = new QVTKOpenGLNativeWidget(m_ui->centralWidget);
+	m_ui->renderLayout->addWidget(m_impl->vtkWidget);
 
-	pImpl->vtkWidget->setRenderWindow(renderWindow);
+	m_impl->vtkWidget->setRenderWindow(renderWindow);
 
-	connect(ui->actionAddBox, &QAction::triggered, this, [this] { pImpl->OnActionAddBoxTriggered(); });
-	connect(ui->actionAddCylinder, &QAction::triggered, this, [this] { pImpl->OnActionAddCylinderTriggered(); });
-	connect(ui->actionAddSphere, &QAction::triggered, this, [this] { pImpl->OnActionAddSphereTriggered(); });
-	connect(ui->actionAddLine, &QAction::triggered, this, [this] { pImpl->OnActionAddLineTriggered(); });
-	connect(ui->actionAddRectangle, &QAction::triggered, this, [this] { pImpl->OnActionAddRectangleTriggered(); });
-	connect(ui->actionClearAll, &QAction::triggered, this, [this] { pImpl->OnActionClearAllTriggered(); });
-	connect(ui->actionUndo, &QAction::triggered, this, [this] { pImpl->OnActionUndoTriggered(); });
-	connect(ui->actionRedo, &QAction::triggered, this, [this] { pImpl->OnActionRedoTriggered(); });
-	connect(ui->actionRemoveByOrdinal, &QAction::triggered, this, [this] { pImpl->OnActionRemoveByOrdinalTriggered(this); });
+	connect(m_ui->actionAddBox, &QAction::triggered, this, [this] { m_impl->OnActionAddBoxTriggered(); });
+	connect(m_ui->actionAddCylinder, &QAction::triggered, this, [this] { m_impl->OnActionAddCylinderTriggered(); });
+	connect(m_ui->actionAddSphere, &QAction::triggered, this, [this] { m_impl->OnActionAddSphereTriggered(); });
+	connect(m_ui->actionAddLine, &QAction::triggered, this, [this] { m_impl->OnActionAddLineTriggered(); });
+	connect(m_ui->actionAddRectangle, &QAction::triggered, this, [this] { m_impl->OnActionAddRectangleTriggered(); });
+	connect(m_ui->actionClearAll, &QAction::triggered, this, [this] { m_impl->OnActionClearAllTriggered(); });
+	connect(m_ui->actionUndo, &QAction::triggered, this, [this] { m_impl->OnActionUndoTriggered(); });
+	connect(m_ui->actionRedo, &QAction::triggered, this, [this] { m_impl->OnActionRedoTriggered(); });
+	connect(m_ui->actionRemoveByOrdinal, &QAction::triggered, this, [this] { m_impl->OnActionRemoveByOrdinalTriggered(this); });
 }
 
 MainWindow::~MainWindow() = default;
