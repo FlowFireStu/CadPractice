@@ -1,0 +1,286 @@
+/*********************************************************************
+ * @file SceneInvariants.cpp
+ * @brief 场景不变量测试
+ *
+ * 不依赖任何测试框架：失败即断言终止，退出码非零。覆盖 开发.md §8.1 列出的
+ * 自动项中需要真实对象的部分。
+ *
+ * 本文件同时是一条证据：Renderer 与 Scene 可在无窗口、无 OpenGL 上下文下
+ * 构造与工作。这是将来离屏渲染 / 无头导出的前提。
+ *********************************************************************/
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "Core/Command.h"
+#include "Core/CommandStack.h"
+#include "Core/Commands.h"
+#include "Core/Scene.h"
+#include "Geometry/Direction.h"
+#include "Geometry/Placement.h"
+#include "Geometry/Point.h"
+#include "Geometry/PrimitiveFactory.h"
+#include "Geometry/Shape.h"
+#include "Render/Renderer.h"
+
+namespace
+{
+	int Failures = 0;
+
+	void Check(bool condition, const std::string& what)
+	{
+		if (condition)
+			return;
+
+		++Failures;
+		std::cerr << "[FAIL] " << what << '\n';
+	}
+
+	void CheckCounts(const Core::Scene& scene, const Render::Renderer& renderer, std::size_t expected, const std::string& what)
+	{
+		Check(scene.GetEntityCount() == expected, what + "：实体数应为 " + std::to_string(expected) + "，实为 " + std::to_string(scene.GetEntityCount()));
+		Check(renderer.GetObjectCount() == expected, what + "：渲染对象数应为 " + std::to_string(expected) + "，实为 " + std::to_string(renderer.GetObjectCount()));
+	}
+
+	Geometry::Placement UnitPlacement()
+	{
+		return Geometry::Placement(
+			Geometry::Point{ 0.0, 0.0, 0.0 },
+			Geometry::Direction(0.0, 0.0, 1.0),
+			Geometry::Direction(1.0, 0.0, 0.0));
+	}
+
+	/** @brief 添加、撤销、重做三个动作后实体与渲染对象数始终一致 */
+	void TestCountsTrackThroughUndoRedo()
+	{
+		Render::Renderer renderer;
+		Core::Scene scene(renderer);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		CheckCounts(scene, renderer, 0, "初始状态");
+
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		CheckCounts(scene, renderer, 1, "添加一个长方体后");
+
+		stack.Undo();
+		CheckCounts(scene, renderer, 0, "撤销后");
+
+		stack.Redo();
+		CheckCounts(scene, renderer, 1, "重做后");
+	}
+
+	/** @brief 连续撤销重做 10 轮后数量回到基线，无泄漏 */
+	void TestTenRoundsSymmetric()
+	{
+		Render::Renderer renderer;
+		Core::Scene scene(renderer);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		for (int i = 0; i < 3; ++i)
+		{
+			stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		}
+
+		CheckCounts(scene, renderer, 3, "添加三个后");
+
+		for (int round = 0; round < 10; ++round)
+		{
+			for (int i = 0; i < 3; ++i)
+			{
+				stack.Undo();
+			}
+
+			CheckCounts(scene, renderer, 0, "第 " + std::to_string(round) + " 轮撤销到底后");
+
+			for (int i = 0; i < 3; ++i)
+			{
+				stack.Redo();
+			}
+
+			CheckCounts(scene, renderer, 3, "第 " + std::to_string(round) + " 轮重做到底后");
+		}
+	}
+
+	/** @brief 撤销删除恢复同一标识，且渲染对象数一致 */
+	void TestUndoRestoresSameId()
+	{
+		Render::Renderer renderer;
+		Core::Scene scene(renderer);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+
+		const std::vector<Core::EntityId> before = scene.GetEntityIds();
+		Check(before.size() == 2, "应有 2 个实体");
+
+		if (before.size() != 2)
+			return;
+
+		stack.Execute(std::make_unique<Core::RemoveEntityCommand>(scene, before.front()));
+		CheckCounts(scene, renderer, 1, "删除一个后");
+
+		stack.Undo();
+
+		const std::vector<Core::EntityId> after = scene.GetEntityIds();
+		Check(after.size() == 2, "撤销删除后应恢复 2 个实体");
+		Check(after == before, "撤销删除后标识集合应与删除前一致");
+		CheckCounts(scene, renderer, 2, "撤销删除后");
+	}
+
+	/** @brief 清空后撤销，全部实体按原标识恢复 */
+	void TestClearAllUndo()
+	{
+		Render::Renderer renderer;
+		Core::Scene scene(renderer);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		for (int i = 0; i < 4; ++i)
+		{
+			stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		}
+
+		const std::vector<Core::EntityId> before = scene.GetEntityIds();
+
+		stack.Execute(std::make_unique<Core::ClearEntitiesCommand>(scene));
+		CheckCounts(scene, renderer, 0, "清空后");
+
+		stack.Undo();
+		Check(scene.GetEntityIds() == before, "撤销清空后标识集合应完全一致");
+		CheckCounts(scene, renderer, 4, "撤销清空后");
+	}
+
+	/**
+	 * @brief 实体在挂载状态下被销毁时，渲染器里不留残留
+	 *
+	 * 这是"幽灵 actor"缺陷的回归测试：场景先于渲染器销毁，且其中实体仍处
+	 * 挂载状态。修复前渲染器的对象数会停在添加时的值。
+	 */
+	void TestSceneDestructionLeavesNoGhost()
+	{
+		Render::Renderer renderer;
+
+		{
+			Core::Scene scene(renderer);
+			Core::CommandStack& stack = scene.GetCommandStack();
+
+			for (int i = 0; i < 3; ++i)
+			{
+				stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+			}
+
+			CheckCounts(scene, renderer, 3, "场景存活时");
+		}
+
+		Check(renderer.GetObjectCount() == 0, "场景销毁后渲染器不应有残留对象，实为 " + std::to_string(renderer.GetObjectCount()));
+	}
+
+	/** @brief 五类图元都能构造成功并进入场景 */
+	void TestAllPrimitivesConstruct()
+	{
+		Render::Renderer renderer;
+		Core::Scene scene(renderer);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		stack.Execute(std::make_unique<Core::AddCylinderCommand>(scene));
+		stack.Execute(std::make_unique<Core::AddSphereCommand>(scene));
+		stack.Execute(std::make_unique<Core::AddLineCommand>(scene));
+		stack.Execute(std::make_unique<Core::AddRectangleCommand>(scene));
+
+		CheckCounts(scene, renderer, 5, "五类图元各添加一次后");
+	}
+
+	/** @brief 退化输入返回空形状，命令不入场景 */
+	void TestDegenerateInputRejected()
+	{
+		Check(Geometry::MakeBox(UnitPlacement(), 0.0, 10.0, 10.0).GetType() == Geometry::ShapeType::Unknown,
+			"零尺寸长方体应为空形状");
+		Check(Geometry::MakeCylinder(UnitPlacement(), 10.0, 0.0).GetType() == Geometry::ShapeType::Unknown,
+			"零高度圆柱应为空形状");
+		Check(Geometry::MakeSphere(Geometry::Point{ 0.0, 0.0, 0.0 }, 0.0).GetType() == Geometry::ShapeType::Unknown,
+			"零半径球应为空形状");
+
+		const Geometry::Point same{ 1.0, 2.0, 3.0 };
+		Check(Geometry::MakeLine(same, same).GetType() == Geometry::ShapeType::Unknown,
+			"重合端点的线段应为空形状");
+
+		const Geometry::Placement invalid(
+			Geometry::Point{ 0.0, 0.0, 0.0 },
+			Geometry::Direction(0.0, 0.0, 1.0),
+			Geometry::Direction(0.0, 0.0, 2.0));
+		Check(!invalid.IsValid(), "参考轴与法向平行的摆放应为无效");
+		Check(Geometry::MakeBox(invalid, 10.0, 10.0, 10.0).GetType() == Geometry::ShapeType::Unknown,
+			"无效摆放的长方体应为空形状");
+
+		// 正常参数必须能构造出实体，避免上面的判定把有效输入也拒了
+		Check(Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0).GetType() == Geometry::ShapeType::Solid,
+			"正常参数的长方体应为实体");
+	}
+
+	/** @brief 移动后的形状仍是有效空形状，查询不崩溃 */
+	void TestMovedShapeStaysValid()
+	{
+		Geometry::Shape source = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+		Check(source.GetType() == Geometry::ShapeType::Solid, "移动前应为实体");
+
+		Geometry::Shape moved(std::move(source));
+		Check(moved.GetType() == Geometry::ShapeType::Solid, "移动目标应为实体");
+		Check(source.GetType() == Geometry::ShapeType::Unknown, "移动源应为有效空形状");
+
+		// 再用一次源对象，确认它没被置空导致崩溃
+		Check(source.GetType() == Geometry::ShapeType::Unknown, "再次查询移动源不应崩溃");
+	}
+
+	/** @brief 放置序号单调递增，删除后不回退 */
+	void TestPlacementOrdinalMonotonic()
+	{
+		Render::Renderer renderer;
+		Core::Scene scene(renderer);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+
+		const std::vector<Core::EntityId> ids = scene.GetEntityIds();
+		Check(ids.size() == 3, "应有 3 个实体");
+
+		if (ids.size() != 3)
+			return;
+
+		// 删掉中间一个，序号不应回退
+		stack.Execute(std::make_unique<Core::RemoveEntityCommand>(scene, ids[1]));
+
+		const std::uint64_t next = scene.AcquirePlacementOrdinal();
+		Check(next == 3, "删掉中间实体后放置序号应继续增长到 3，实为 " + std::to_string(next));
+	}
+}
+
+int main()
+{
+	TestCountsTrackThroughUndoRedo();
+	TestTenRoundsSymmetric();
+	TestUndoRestoresSameId();
+	TestClearAllUndo();
+	TestSceneDestructionLeavesNoGhost();
+	TestAllPrimitivesConstruct();
+	TestDegenerateInputRejected();
+	TestMovedShapeStaysValid();
+	TestPlacementOrdinalMonotonic();
+
+	if (Failures != 0)
+	{
+		std::cerr << "\n" << Failures << " 项检查失败\n";
+		return EXIT_FAILURE;
+	}
+
+	std::cout << "全部检查通过\n";
+	return EXIT_SUCCESS;
+}

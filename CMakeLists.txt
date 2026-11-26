@@ -26,3 +26,10 @@ add_subdirectory(Render)
 add_subdirectory(Core)
 add_subdirectory(UserInterface)
 add_subdirectory(CadPractice)
+
+# 测试与架构静态检查。约束的机器判定，见 docs/dev/设计.md §7。
+include(CTest)
+
+if (BUILD_TESTING)
+    add_subdirectory(tests)
+endif ()

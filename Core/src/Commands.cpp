@@ -71,7 +71,7 @@ void AddPrimitiveCommand::Execute()
 	if (shape.GetType() == Geometry::ShapeType::Unknown)
 		return;
 
-	m_id = m_scene.AddEntity(std::make_unique<Entity>(std::move(shape)));
+	m_id = m_scene.AddShape(shape);
 }
 
 void AddPrimitiveCommand::Undo()

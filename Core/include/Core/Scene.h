@@ -13,6 +13,11 @@
 #include "Core/CoreModule.h"
 #include "Core/EntityId.h"
 
+namespace Geometry
+{
+class Shape;
+}
+
 namespace Render
 {
 class Renderer;
@@ -40,11 +45,11 @@ public:
 	CommandStack& GetCommandStack();
 
 	/**
-	 * @brief 加入实体并挂载渲染
-	 * @param entity 实体，所有权转移给场景
+	 * @brief 加入形状并挂载渲染
+	 * @param shape 几何形状，由场景包装成实体并持有
 	 * @return 由场景铸造的新标识
 	 */
-	EntityId AddEntity(std::unique_ptr<Entity> entity);
+	EntityId AddShape(const Geometry::Shape& shape);
 
 	/**
 	 * @brief 按指定标识放回实体并挂载渲染，用于撤销回填
@@ -63,7 +68,8 @@ public:
 	/** @brief 取全部实体标识，按升序 */
 	std::vector<EntityId> GetEntityIds() const;
 
-	std::size_t GetCount() const;
+	/** @brief 取当前实体数量 */
+	std::size_t GetEntityCount() const;
 
 	/**
 	 * @brief 铸造一个放置序号，供业务层推算新实体的摆放位置

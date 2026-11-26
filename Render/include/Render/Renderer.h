@@ -4,6 +4,7 @@
  *********************************************************************/
 #pragma once
 
+#include <cstddef>
 #include <memory>
 
 #include "Render/RenderHandle.h"
@@ -47,8 +48,8 @@ public:
 	 */
 	bool RemoveObject(RenderHandle handle);
 
-	/** @brief 移除全部可渲染对象 */
-	void ClearObjects();
+	/** @brief 取当前持有的可渲染对象数量 */
+	std::size_t GetObjectCount() const;
 
 	/** @brief 让相机适配当前全部可见对象 */
 	void ResetCamera();

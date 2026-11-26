@@ -2,8 +2,6 @@
 
 #include <utility>
 
-#include "Render/Renderer.h"
-
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 Entity::Entity(Geometry::Shape shape)
@@ -16,25 +14,14 @@ const Geometry::Shape& Entity::GetShape() const
 	return m_shape;
 }
 
-void Entity::AttachToRenderer(Render::Renderer& renderer)
+bool Entity::IsVisible() const
 {
-	DetachFromRenderer(renderer);
-
-	m_handle = renderer.AddShape(m_shape);
+	return m_visible;
 }
 
-void Entity::DetachFromRenderer(Render::Renderer& renderer)
+void Entity::SetVisible(bool visible)
 {
-	if (!m_handle.has_value())
-		return;
-
-	renderer.RemoveObject(*m_handle);
-	m_handle.reset();
-}
-
-bool Entity::IsAttachedToRenderer() const
-{
-	return m_handle.has_value();
+	m_visible = visible;
 }
 
 CADPRACTICE_CORE_NAMESPACE_END

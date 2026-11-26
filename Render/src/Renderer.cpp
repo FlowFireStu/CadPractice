@@ -71,14 +71,9 @@ bool Renderer::RemoveObject(RenderHandle handle)
 	return true;
 }
 
-void Renderer::ClearObjects()
+std::size_t Renderer::GetObjectCount() const
 {
-	for (const auto& entry : m_impl->actors)
-	{
-		m_impl->renderer->RemoveActor(entry.second);
-	}
-
-	m_impl->actors.clear();
+	return m_impl->actors.size();
 }
 
 void Renderer::ResetCamera()
