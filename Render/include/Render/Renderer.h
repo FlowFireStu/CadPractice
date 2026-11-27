@@ -6,6 +6,8 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
+#include <vector>
 
 #include "Render/RenderHandle.h"
 #include "Render/RenderModule.h"
@@ -47,6 +49,25 @@ public:
 	 * @return 句柄有效并已移除为 true
 	 */
 	bool RemoveObject(RenderHandle handle);
+
+	/**
+	 * @brief 按屏幕坐标拾取一个可渲染对象
+	 *
+	 * 坐标为 display 坐标，原点在渲染窗口左下角。
+	 * 只看最靠近视点的那个。
+	 *
+	 * @param displayX 显示坐标横轴，单位像素
+	 * @param displayY 显示坐标纵轴，单位像素
+	 * @return 命中为句柄，未命中为空
+	 */
+	std::optional<RenderHandle> Pick(double displayX, double displayY) const;
+
+	/**
+	 * @brief 设置高亮的对象集合，不在集合中的对象恢复默认外观
+	 *
+	 * @param handles 要高亮的句柄集合
+	 */
+	void SetHighlighted(const std::vector<RenderHandle>& handles);
 
 	/** @brief 取当前持有的可渲染对象数量 */
 	std::size_t GetObjectCount() const;

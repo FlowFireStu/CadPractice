@@ -1,13 +1,21 @@
 #include "UserInterface/MainWindow.h"
 
+#include <functional>
 #include <memory>
 #include <utility>
 #include <vector>
 
 #include <QInputDialog>
 #include <QVTKOpenGLNativeWidget.h>
+#include <vtkCallbackCommand.h>
+#include <vtkCommand.h>
 #include <vtkGenericOpenGLRenderWindow.h>
+#include <vtkInteractorStyleTrackballCamera.h>
+#include <vtkObject.h>
+#include <vtkObjectFactory.h>
+#include <vtkRenderWindowInteractor.h>
 #include <vtkRenderer.h>
+#include <vtkSmartPointer.h>
 
 #include "Core/AppController.h"
 #include "Core/Command.h"
@@ -20,6 +28,29 @@
 #include "ui_MainWindow.h"
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
+
+namespace
+{
+	/**
+	 * @brief 左键选择、右键旋转的交互样式
+	 *
+	 * 默认 trackball 的左键是旋转、右键是缩放，与点选冲突。
+	 * 这里把左键留空（选择由 observer 处理），右键复用基类的旋转按下/松开。
+	 * 松开必须成对调用基类 OnLeftButtonUp，否则旋转状态不会结束。
+	 */
+	class SelectionStyle : public vtkInteractorStyleTrackballCamera
+	{
+	public:
+		vtkTypeMacro(SelectionStyle, vtkInteractorStyleTrackballCamera);
+		static SelectionStyle* New();
+
+		void OnLeftButtonDown() override {}
+		void OnRightButtonDown() override { vtkInteractorStyleTrackballCamera::OnLeftButtonDown(); }
+		void OnRightButtonUp() override { vtkInteractorStyleTrackballCamera::OnLeftButtonUp(); }
+	};
+
+	vtkStandardNewMacro(SelectionStyle);
+}
 
 class MainWindow::Impl
 {
@@ -56,8 +87,16 @@ public:
 	 */
 	void OnActionRemoveByOrdinalTriggered(QWidget* parent);
 
+	/** @brief 左键按下时选中命中的实体 */
+	void OnLeftButtonPressed();
+
+	/** @brief VTK 回调的静态入口，把调用转给所属 Impl */
+	static void OnVtkLeftButtonPressed(vtkObject* caller, unsigned long event, void* clientData, void* callData);
+
 	std::shared_ptr<Core::AppController> controller;
 	QVTKOpenGLNativeWidget* vtkWidget = nullptr;
+	vtkSmartPointer<vtkCallbackCommand> selectionObserver;
+	unsigned long observerTag = 0;
 };
 
 MainWindow::Impl::Impl(std::shared_ptr<Core::AppController> controller)
@@ -149,6 +188,28 @@ void MainWindow::Impl::OnActionRemoveByOrdinalTriggered(QWidget* parent)
 	Render();
 }
 
+void MainWindow::Impl::OnLeftButtonPressed()
+{
+	vtkRenderWindowInteractor* interactor = vtkWidget->renderWindow()->GetInteractor();
+
+	if (interactor == nullptr)
+		return;
+
+	const int* position = interactor->GetEventPositions(0);
+	controller->GetScene().SelectAt(position[0], position[1]);
+	Render();
+}
+
+void MainWindow::Impl::OnVtkLeftButtonPressed(vtkObject*, unsigned long, void* clientData, void*)
+{
+	Impl* self = static_cast<Impl*>(clientData);
+
+	if (self != nullptr)
+	{
+		self->OnLeftButtonPressed();
+	}
+}
+
 MainWindow::MainWindow(QWidget* parent)
 	: MainWindow(nullptr, parent)
 {
@@ -170,6 +231,18 @@ MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget*
 
 	m_impl->vtkWidget->setRenderWindow(renderWindow);
 
+	// 左键选择、右键旋转：换掉默认 trackball 样式，再挂左键 observer 做选择。
+	vtkRenderWindowInteractor* interactor = renderWindow->GetInteractor();
+	if (interactor != nullptr)
+	{
+		interactor->SetInteractorStyle(SelectionStyle::New());
+
+		m_impl->selectionObserver = vtkSmartPointer<vtkCallbackCommand>::New();
+		m_impl->selectionObserver->SetCallback(&Impl::OnVtkLeftButtonPressed);
+		m_impl->selectionObserver->SetClientData(m_impl.get());
+		m_impl->observerTag = interactor->AddObserver(vtkCommand::LeftButtonPressEvent, m_impl->selectionObserver);
+	}
+
 	connect(m_ui->actionAddBox, &QAction::triggered, this, [this] { m_impl->OnActionAddBoxTriggered(); });
 	connect(m_ui->actionAddCylinder, &QAction::triggered, this, [this] { m_impl->OnActionAddCylinderTriggered(); });
 	connect(m_ui->actionAddSphere, &QAction::triggered, this, [this] { m_impl->OnActionAddSphereTriggered(); });
@@ -181,6 +254,12 @@ MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget*
 	connect(m_ui->actionRemoveByOrdinal, &QAction::triggered, this, [this] { m_impl->OnActionRemoveByOrdinalTriggered(this); });
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow()
+{
+	// m_impl 销毁前移除 observer，避免回调的 clientData 悬空
+	vtkRenderWindowInteractor* interactor = m_impl->vtkWidget->renderWindow()->GetInteractor();
+	if (interactor != nullptr && m_impl->observerTag != 0)
+		interactor->RemoveObserver(m_impl->observerTag);
+}
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

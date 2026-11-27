@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "Core/CommandStack.h"
@@ -70,6 +71,23 @@ public:
 
 	/** @brief 取当前实体数量 */
 	std::size_t GetEntityCount() const;
+
+	/**
+	 * @brief 按屏幕坐标选中实体，未命中则清除选择
+	 *
+	 * 坐标为 display 坐标，原点在渲染视图左下角。
+	 * 选中态是瞬时交互状态，不进撤销历史。
+	 *
+	 * @param displayX 显示坐标横轴，单位像素
+	 * @param displayY 显示坐标纵轴，单位像素
+	 */
+	void SelectAt(double displayX, double displayY);
+
+	/** @brief 清除选择 */
+	void ClearSelection();
+
+	/** @brief 取当前选中的实体标识，未选中为空 */
+	std::vector<EntityId> GetSelectedEntityIds() const;
 
 	/**
 	 * @brief 铸造一个放置序号，供业务层推算新实体的摆放位置
