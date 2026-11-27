@@ -120,8 +120,6 @@ bool Renderer::RemoveObject(RenderHandle handle)
 
 std::optional<RenderHandle> Renderer::Pick(double displayX, double displayY) const
 {
-	// 坐标直接来自窗口系统的 interactor，已是引擎要求的 display 坐标（左下角原点）。
-	// 这里不再翻转——翻转由窗口集成层在递送事件时完成，重复翻转会让位置上下镜像。
 	// z 分量对拾取器无意义，传 0。
 	if (m_impl->picker->Pick(displayX, displayY, 0.0, m_impl->renderer) == 0)
 	{
