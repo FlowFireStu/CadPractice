@@ -3,6 +3,7 @@
 #include <utility>
 #include <vector>
 
+#include "Core/AppSignals.h"
 #include "Core/Command.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
@@ -10,7 +11,7 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 class CommandStack::Impl
 {
 public:
-	explicit Impl(std::size_t capacity);
+	Impl(AppSignals& appSignals, std::size_t capacity);
 
 	/** @brief 历史栈，末尾是最近一条 */
 	std::vector<std::unique_ptr<Command>> undoStack;
@@ -18,16 +19,19 @@ public:
 	/** @brief 被撤销的命令，末尾是最近一条可重做的 */
 	std::vector<std::unique_ptr<Command>> redoStack;
 
+	AppSignals& appSignals;
+
 	std::size_t capacity = 0;
 };
 
-CommandStack::Impl::Impl(std::size_t capacity)
-	: capacity(capacity)
+CommandStack::Impl::Impl(AppSignals& appSignals, std::size_t capacity)
+	: appSignals(appSignals)
+	, capacity(capacity)
 {
 }
 
-CommandStack::CommandStack(std::size_t capacity)
-	: m_impl(std::make_unique<Impl>(capacity))
+CommandStack::CommandStack(AppSignals& appSignals, std::size_t capacity)
+	: m_impl(std::make_unique<Impl>(appSignals, capacity))
 {
 }
 
@@ -49,6 +53,8 @@ void CommandStack::Execute(std::unique_ptr<Command> command)
 	{
 		m_impl->undoStack.erase(m_impl->undoStack.begin());
 	}
+
+	m_impl->appSignals.undoStateChanged.Emit();
 }
 
 bool CommandStack::Undo()
@@ -61,6 +67,8 @@ bool CommandStack::Undo()
 
 	command->Undo();
 	m_impl->redoStack.push_back(std::move(command));
+
+	m_impl->appSignals.undoStateChanged.Emit();
 
 	return true;
 }
@@ -75,6 +83,8 @@ bool CommandStack::Redo()
 
 	command->Redo();
 	m_impl->undoStack.push_back(std::move(command));
+
+	m_impl->appSignals.undoStateChanged.Emit();
 
 	return true;
 }

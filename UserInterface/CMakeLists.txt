@@ -6,6 +6,8 @@ add_library(UserInterface SHARED
 	include/UserInterface/MainWindow.h
 	src/MainWindow.cpp
 	src/MainWindow.ui
+	src/SignalBridge.cpp
+	src/SignalBridge.h
 )
 
 target_include_directories(UserInterface PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

@@ -48,11 +48,13 @@
     <addaction name="actionUndo"/>
     <addaction name="actionRedo"/>
     <addaction name="separator"/>
-    <addaction name="actionRemoveByOrdinal"/>
+    <addaction name="actionCancelSelection"/>
+    <addaction name="actionRemoveSelected"/>
    </widget>
    <addaction name="menuGeometry"/>
    <addaction name="menuEdit"/>
   </widget>
+  <widget class="QStatusBar" name="statusBar"/>
   <action name="actionAddBox">
    <property name="text">
     <string>添加长方体</string>
@@ -114,9 +116,14 @@
     <string>Ctrl+Y</string>
    </property>
   </action>
-  <action name="actionRemoveByOrdinal">
+  <action name="actionCancelSelection">
    <property name="text">
-    <string>删除指定序号…</string>
+    <string>取消选中</string>
+   </property>
+  </action>
+  <action name="actionRemoveSelected">
+   <property name="text">
+    <string>删除选中的几何体</string>
    </property>
    <property name="shortcut">
     <string>Del</string>

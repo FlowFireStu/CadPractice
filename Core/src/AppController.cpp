@@ -1,5 +1,6 @@
 #include "Core/AppController.h"
 
+#include "Core/AppSignals.h"
 #include "Core/Scene.h"
 #include "Render/Renderer.h"
 
@@ -8,10 +9,12 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 class AppController::Impl
 {
 public:
-	/** @brief 先声明后析构：场景只持有渲染器的引用 */
 	Render::Renderer renderer;
 
-	Scene scene{ renderer };
+	/** @brief 信号先于场景构造，晚于场景析构 */
+	AppSignals appSignals;
+
+	Scene scene{ renderer, appSignals };
 };
 
 AppController::AppController()
@@ -29,6 +32,11 @@ const Render::Renderer& AppController::GetRenderer() const
 Scene& AppController::GetScene()
 {
 	return m_impl->scene;
+}
+
+AppSignals& AppController::GetSignals()
+{
+	return m_impl->appSignals;
 }
 
 CADPRACTICE_CORE_NAMESPACE_END

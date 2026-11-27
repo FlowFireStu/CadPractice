@@ -1,11 +1,18 @@
 #include "UserInterface/MainWindow.h"
 
+#include <cstddef>
 #include <functional>
 #include <memory>
+#include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
-#include <QInputDialog>
+#include <QAction>
+#include <QEvent>
+#include <QKeyEvent>
+#include <QStatusBar>
+#include <QString>
 #include <QVTKOpenGLNativeWidget.h>
 #include <vtkCallbackCommand.h>
 #include <vtkCommand.h>
@@ -25,6 +32,7 @@
 #include "Core/Scene.h"
 #include "Render/Renderer.h"
 #include "Render/detail/VtkRendererAccess.h"
+#include "SignalBridge.h"
 #include "ui_MainWindow.h"
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
@@ -61,9 +69,10 @@ public:
 	void Render();
 
 	/**
-	 * @brief 执行一条新增图元的命令，重绘并取景
+	 * @brief 执行一条新增图元的命令并取景
 	 *
-	 * 各动作方法共用本函数：它们只差命令类型，取景与重绘的步骤相同。
+	 * 各动作方法共用本函数：它们只差命令类型，取景步骤相同。
+	 * 重绘不在这里做，由信号驱动。
 	 *
 	 * @param command 命令，所有权交给命令栈
 	 */
@@ -78,14 +87,20 @@ public:
 	void OnActionUndoTriggered();
 	void OnActionRedoTriggered();
 
-	/**
-	 * @brief 按用户输入移除一个实体
-	 *
-	 * 这是选择能力落地前的临时入口：拾取落地后由点击选择取代它。
-	 *
-	 * @param parent 输入对话框的父窗口
-	 */
-	void OnActionRemoveByOrdinalTriggered(QWidget* parent);
+	/** @brief 删除当前选中的实体，未选中时什么都不做 */
+	void OnActionRemoveSelectedTriggered();
+
+	/** @brief 取消当前操作，目前只有取消选中 */
+	void CancelCurrentOperation();
+
+	/** @brief 选中集合变化后刷新状态栏与删除菜单 */
+	void OnSelectionChanged();
+
+	/** @brief 实体集合变化后刷新清空菜单并重绘 */
+	void OnEntityCountChanged();
+
+	/** @brief 撤销可用性变化后刷新撤销与重做菜单 */
+	void OnUndoStateChanged();
 
 	/** @brief 左键按下时选中命中的实体 */
 	void OnLeftButtonPressed();
@@ -94,7 +109,16 @@ public:
 	static void OnVtkLeftButtonPressed(vtkObject* caller, unsigned long event, void* clientData, void* callData);
 
 	std::shared_ptr<Core::AppController> controller;
+
+	/** @brief 声明在 controller 之后：析构时先于 controller 断开信号 */
+	std::unique_ptr<SignalBridge> bridge;
+
 	QVTKOpenGLNativeWidget* vtkWidget = nullptr;
+	QStatusBar* statusBar = nullptr;
+	QAction* removeSelectedAction = nullptr;
+	QAction* clearAllAction = nullptr;
+	QAction* undoAction = nullptr;
+	QAction* redoAction = nullptr;
 	vtkSmartPointer<vtkCallbackCommand> selectionObserver;
 	unsigned long observerTag = 0;
 };
@@ -106,6 +130,8 @@ MainWindow::Impl::Impl(std::shared_ptr<Core::AppController> controller)
 	{
 		this->controller = std::make_shared<Core::AppController>();
 	}
+
+	bridge = std::make_unique<SignalBridge>(this->controller->GetSignals());
 }
 
 void MainWindow::Impl::Render()
@@ -118,7 +144,6 @@ void MainWindow::Impl::ExecuteAndFit(std::unique_ptr<Core::Command> command)
 	Core::Scene& scene = controller->GetScene();
 	scene.GetCommandStack().Execute(std::move(command));
 	scene.FitView();
-	Render();
 }
 
 void MainWindow::Impl::OnActionAddBoxTriggered()
@@ -150,42 +175,71 @@ void MainWindow::Impl::OnActionClearAllTriggered()
 {
 	Core::Scene& scene = controller->GetScene();
 	scene.GetCommandStack().Execute(std::make_unique<Core::ClearEntitiesCommand>(scene));
-	Render();
 }
 
 void MainWindow::Impl::OnActionUndoTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-	scene.GetCommandStack().Undo();
-	Render();
+	controller->GetScene().GetCommandStack().Undo();
 }
 
 void MainWindow::Impl::OnActionRedoTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-	scene.GetCommandStack().Redo();
-	Render();
+	controller->GetScene().GetCommandStack().Redo();
 }
 
-void MainWindow::Impl::OnActionRemoveByOrdinalTriggered(QWidget* parent)
+void MainWindow::Impl::OnActionRemoveSelectedTriggered()
 {
 	Core::Scene& scene = controller->GetScene();
-	const std::vector<Core::EntityId> ids = scene.GetEntityIds();
+	const std::vector<Core::EntityId> ids = scene.GetSelectedEntityIds();
 
 	if (ids.empty())
 		return;
 
-	// 序号从 0 开始，按标识升序排列：场景是 std::map，GetEntityIds 已保证顺序。
-	const int selected = QInputDialog::getInt(
-		parent,
-		QStringLiteral("删除实体"),
-		QStringLiteral("要删除第几个实体（0 到 %1，共 %2 个）").arg(ids.size() - 1).arg(ids.size()),
-		0,
-		0,
-		static_cast<int>(ids.size()) - 1);
+	// 一条命令删一批：信号只发一次，撤销只回退一步
+	scene.GetCommandStack().Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, std::set<Core::EntityId>(ids.begin(), ids.end())));
+}
 
-	scene.GetCommandStack().Execute(std::make_unique<Core::RemoveEntityCommand>(scene, ids[static_cast<std::size_t>(selected)]));
+void MainWindow::Impl::CancelCurrentOperation()
+{
+	controller->GetScene().ClearSelection();
+}
+
+void MainWindow::Impl::OnSelectionChanged()
+{
+	const std::vector<Core::EntitySummary> selected = controller->GetScene().GetSelectedEntities();
+
+	removeSelectedAction->setEnabled(!selected.empty());
+
+	if (selected.empty())
+	{
+		statusBar->showMessage(QStringLiteral("未选中"));
+	}
+	else if (selected.size() == 1)
+	{
+		statusBar->showMessage(QStringLiteral("已选中：%1（标识 %2）")
+			.arg(QString::fromStdString(selected.front().typeName))
+			.arg(selected.front().id));
+	}
+	else
+	{
+		statusBar->showMessage(QStringLiteral("已选中 %1 个实体").arg(selected.size()));
+	}
+
 	Render();
+}
+
+void MainWindow::Impl::OnEntityCountChanged()
+{
+	clearAllAction->setEnabled(controller->GetScene().GetEntityCount() > 0);
+	Render();
+}
+
+void MainWindow::Impl::OnUndoStateChanged()
+{
+	const Core::CommandStack& stack = controller->GetScene().GetCommandStack();
+
+	undoAction->setEnabled(stack.CanUndo());
+	redoAction->setEnabled(stack.CanRedo());
 }
 
 void MainWindow::Impl::OnLeftButtonPressed()
@@ -197,7 +251,6 @@ void MainWindow::Impl::OnLeftButtonPressed()
 
 	const int* position = interactor->GetEventPositions(0);
 	controller->GetScene().SelectAt(position[0], position[1]);
-	Render();
 }
 
 void MainWindow::Impl::OnVtkLeftButtonPressed(vtkObject*, unsigned long, void* clientData, void*)
@@ -231,6 +284,15 @@ MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget*
 
 	m_impl->vtkWidget->setRenderWindow(renderWindow);
 
+	// Esc 必须经事件过滤器拦截：渲染控件自己处理 event()，窗口收不到 keyPressEvent
+	m_impl->vtkWidget->installEventFilter(this);
+
+	m_impl->statusBar = statusBar();
+	m_impl->removeSelectedAction = m_ui->actionRemoveSelected;
+	m_impl->clearAllAction = m_ui->actionClearAll;
+	m_impl->undoAction = m_ui->actionUndo;
+	m_impl->redoAction = m_ui->actionRedo;
+
 	// 左键选择、右键旋转：换掉默认 trackball 样式，再挂左键 observer 做选择。
 	vtkRenderWindowInteractor* interactor = renderWindow->GetInteractor();
 	if (interactor != nullptr)
@@ -251,7 +313,18 @@ MainWindow::MainWindow(std::shared_ptr<Core::AppController> controller, QWidget*
 	connect(m_ui->actionClearAll, &QAction::triggered, this, [this] { m_impl->OnActionClearAllTriggered(); });
 	connect(m_ui->actionUndo, &QAction::triggered, this, [this] { m_impl->OnActionUndoTriggered(); });
 	connect(m_ui->actionRedo, &QAction::triggered, this, [this] { m_impl->OnActionRedoTriggered(); });
-	connect(m_ui->actionRemoveByOrdinal, &QAction::triggered, this, [this] { m_impl->OnActionRemoveByOrdinalTriggered(this); });
+	connect(m_ui->actionRemoveSelected, &QAction::triggered, this, [this] { m_impl->OnActionRemoveSelectedTriggered(); });
+	connect(m_ui->actionCancelSelection, &QAction::triggered, this, [this] { m_impl->CancelCurrentOperation(); });
+
+	// 界面状态一律由信号驱动：新增操作不必记得手动刷新任何控件
+	connect(m_impl->bridge.get(), &SignalBridge::selectionChanged, this, [this] { m_impl->OnSelectionChanged(); });
+	connect(m_impl->bridge.get(), &SignalBridge::entityCountChanged, this, [this] { m_impl->OnEntityCountChanged(); });
+	connect(m_impl->bridge.get(), &SignalBridge::undoStateChanged, this, [this] { m_impl->OnUndoStateChanged(); });
+
+	// 启动时按当前状态初始化一次，此后的变化全部走信号
+	m_impl->OnSelectionChanged();
+	m_impl->OnEntityCountChanged();
+	m_impl->OnUndoStateChanged();
 }
 
 MainWindow::~MainWindow()
@@ -260,6 +333,23 @@ MainWindow::~MainWindow()
 	vtkRenderWindowInteractor* interactor = m_impl->vtkWidget->renderWindow()->GetInteractor();
 	if (interactor != nullptr && m_impl->observerTag != 0)
 		interactor->RemoveObserver(m_impl->observerTag);
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+	// 只在渲染控件上拦按键：其他控件的 Esc 有各自的语义，不该被这里吞掉
+	if (watched == m_impl->vtkWidget && event->type() == QEvent::KeyPress)
+	{
+		auto* keyEvent = static_cast<QKeyEvent*>(event);
+
+		if (keyEvent->key() == Qt::Key_Escape && keyEvent->modifiers() == Qt::NoModifier)
+		{
+			m_impl->CancelCurrentOperation();
+			return true;
+		}
+	}
+
+	return QMainWindow::eventFilter(watched, event);
 }
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

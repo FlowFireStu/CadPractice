@@ -41,6 +41,18 @@ public:
 	explicit MainWindow(std::shared_ptr<Core::AppController> controller, QWidget* parent = nullptr);
 	~MainWindow() override;
 
+protected:
+	/**
+	 * @brief 拦截渲染控件上的按键
+	 *
+	 * 渲染控件把按键转给了引擎交互器，窗口的 keyPressEvent 在它获得焦点时收不到。
+	 *
+	 * @param watched 事件来源
+	 * @param event 事件
+	 * @return 已处理为 true
+	 */
+	bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
 	class Impl;
 	std::unique_ptr<Ui::MainWindowUi> m_ui;

@@ -11,6 +11,7 @@
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
+class AppSignals;
 class Command;
 
 /**
@@ -23,9 +24,10 @@ class CADPRACTICE_CORE_API CommandStack
 public:
 	/**
 	 * @brief 构造命令栈
+	 * @param appSignals 业务信号，本栈只使用不拥有，用于通知撤销可用性变化
 	 * @param capacity 最多保留的历史条数，超出时丢弃最旧的
 	 */
-	explicit CommandStack(std::size_t capacity = 100);
+	explicit CommandStack(AppSignals& appSignals, std::size_t capacity = 100);
 	~CommandStack();
 
 	CommandStack(const CommandStack&) = delete;

@@ -1,7 +1,9 @@
 #include "Core/Commands.h"
 
 #include <cstdint>
+#include <set>
 #include <utility>
+#include <vector>
 
 #include "Core/Scene.h"
 #include "Entity.h"
@@ -182,6 +184,37 @@ void RemoveEntityCommand::Redo()
 	Execute();
 }
 
+RemoveEntitiesCommand::RemoveEntitiesCommand(Scene& scene, std::set<EntityId> ids)
+	: m_scene(scene)
+	, m_ids(std::move(ids))
+{
+}
+
+RemoveEntitiesCommand::~RemoveEntitiesCommand() = default;
+
+void RemoveEntitiesCommand::Execute()
+{
+	// 已经取走过实体时不再重复取：那会先销毁手里这批实体，它们再也放不回去。
+	if (!m_entities.empty())
+		return;
+
+	m_entities = m_scene.TakeEntities(m_ids);
+}
+
+void RemoveEntitiesCommand::Undo()
+{
+	if (m_entities.empty())
+		return;
+
+	m_scene.ReplaceEntities(std::move(m_entities));
+	m_entities.clear();
+}
+
+void RemoveEntitiesCommand::Redo()
+{
+	Execute();
+}
+
 ClearEntitiesCommand::ClearEntitiesCommand(Scene& scene)
 	: m_scene(scene)
 {
@@ -195,10 +228,8 @@ void ClearEntitiesCommand::Execute()
 	if (!m_entities.empty())
 		return;
 
-	for (const EntityId id : m_scene.GetEntityIds())
-	{
-		m_entities.emplace_back(id, m_scene.TakeEntity(id));
-	}
+	const std::vector<EntityId> ids = m_scene.GetEntityIds();
+	m_entities = m_scene.TakeEntities(std::set<EntityId>(ids.begin(), ids.end()));
 }
 
 void ClearEntitiesCommand::Undo()
@@ -206,12 +237,7 @@ void ClearEntitiesCommand::Undo()
 	if (m_entities.empty())
 		return;
 
-	// 逆序放回：移除时是升序，放回时逆序，与容器操作的实际顺序对称。
-	for (auto it = m_entities.rbegin(); it != m_entities.rend(); ++it)
-	{
-		m_scene.ReplaceEntity(it->first, std::move(it->second));
-	}
-
+	m_scene.ReplaceEntities(std::move(m_entities));
 	m_entities.clear();
 }
 

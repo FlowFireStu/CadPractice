@@ -98,6 +98,34 @@ class Entity
 
 构建脚本里一行依赖声明都没有，本模块不碰任何引擎。
 
+## 信号
+
+业务状态变化经 `Core::Signal` 通知上层，由 `AppSignals` 聚合、`AppController` 持有并注入给 `Scene` 与 `CommandStack`。
+
+| 信号 | 发出者 | 时机 |
+|---|---|---|
+| `entityCountChanged` | `Scene` | 增删实体，批量操作只发一次 |
+| `selectionChanged` | `Scene` | 选中集合真的变化时 |
+| `undoStateChanged` | `CommandStack` | 执行、撤销、重做之后 |
+
+三条约定：
+
+1. **信号由状态的所有者发出**，不设统一转发层——`Scene` 不知道界面是否绕过它直接用了命令栈。
+2. **先判后发**。状态没变就不发：`ClearSelection` 无选中时直接返回，`SelectAt` 比对前后集合。这与 Qt 控件的 `setXxx` 一致。
+3. **`Signal` 不自实现自动断开**，订阅方在析构里 `Disconnect`。
+
+`Signal` 自实现而不引第三方：需求只有三个无参信号，引入库要新开第三方目录并记录许可证，收益不抵成本。详见 `docs/dev/决策记录.md` §13。
+
+### 选中态
+
+选中态存在 `Scene::Impl::EntityRecord::selected`，是瞬时交互状态：不进 `Entity`、不进命令栈，删除实体随记录 erase 自动清除。
+
+`SelectAt` 一次命中一个实体并**累加**到已有选中项——连续点击多个实体即得多选，不需要额外的多选接口。点空白处不清除已有选中，清除由 `ClearSelection` 负责：两者是独立能力，`SelectAt` 不替调用方做决定。
+
+### 批量接口
+
+`TakeEntities` / `ReplaceEntities` 供批量删除与批量撤销使用，入参与返回都用 `std::set` / `std::map`：标识本身无序，顺序对调用方无意义，容器自己按标识升序即可。两个接口各自只发一次信号——决定发几次信号是 `Scene` 的责任，外部连续调 `TakeEntity` 导致发 N 次是外部的选择。
+
 ## 业务动作与命令
 
 业务操作不再直接改状态，而是表达为**可执行、可逆的命令**，由场景的命令栈执行：

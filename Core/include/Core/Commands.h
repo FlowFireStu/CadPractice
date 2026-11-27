@@ -4,7 +4,9 @@
  *********************************************************************/
 #pragma once
 
+#include <map>
 #include <memory>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -128,6 +130,32 @@ private:
 	std::unique_ptr<Entity> m_entity;
 };
 
+/**
+ * @brief 移除一批实体，一次执行、一步撤销
+ *
+ * 与逐个执行 RemoveEntityCommand 的区别是信号只发一次、撤销只回退一步。
+ */
+class CADPRACTICE_CORE_API RemoveEntitiesCommand final : public Command
+{
+public:
+	/**
+	 * @brief 构造命令
+	 * @param scene 目标场景，本命令只使用不拥有
+	 * @param ids 要移除的实体标识，不存在的忽略
+	 */
+	RemoveEntitiesCommand(Scene& scene, std::set<EntityId> ids);
+	~RemoveEntitiesCommand() override;
+
+	void Execute() override;
+	void Undo() override;
+	void Redo() override;
+
+private:
+	Scene& m_scene;
+	std::set<EntityId> m_ids;
+	std::map<EntityId, std::unique_ptr<Entity>> m_entities;
+};
+
 /** @brief 移除全部实体，撤销时按原标识逐个放回 */
 class CADPRACTICE_CORE_API ClearEntitiesCommand final : public Command
 {
@@ -141,7 +169,7 @@ public:
 
 private:
 	Scene& m_scene;
-	std::vector<std::pair<EntityId, std::unique_ptr<Entity>>> m_entities;
+	std::map<EntityId, std::unique_ptr<Entity>> m_entities;
 };
 
 CADPRACTICE_CORE_NAMESPACE_END

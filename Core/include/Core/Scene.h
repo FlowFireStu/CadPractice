@@ -6,8 +6,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "Core/CommandStack.h"
@@ -26,7 +30,19 @@ class Renderer;
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
+class AppSignals;
 class Entity;
+
+/**
+ * @brief 实体摘要，供上层组织显示文本
+ *
+ * 只含业务词汇，不含几何或渲染类型：上层不需要认识引擎也能描述一个实体。
+ */
+struct EntitySummary
+{
+	EntityId id = 0;
+	std::string typeName;  //!< 图元类型名，由形状的拓扑类型映射而来
+};
 
 /** @brief 业务场景 */
 class CADPRACTICE_CORE_API Scene
@@ -35,8 +51,9 @@ public:
 	/**
 	 * @brief 构造场景
 	 * @param renderer 渲染器，场景只使用不拥有
+	 * @param appSignals 业务信号，场景只使用不拥有，寿命由组装根保证
 	 */
-	explicit Scene(Render::Renderer& renderer);
+	Scene(Render::Renderer& renderer, AppSignals& appSignals);
 	~Scene();
 
 	Scene(const Scene&) = delete;
@@ -66,6 +83,19 @@ public:
 	 */
 	std::unique_ptr<Entity> TakeEntity(EntityId id);
 
+	/**
+	 * @brief 批量放回实体并挂载渲染，只通知一次实体集合变化，用于批量撤销
+	 * @param entities 标识与实体的配对，所有权转移给场景
+	 */
+	void ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities);
+
+	/**
+	 * @brief 批量取出实体并摘除渲染，只通知一次实体集合变化
+	 * @param ids 实体标识，不存在的忽略
+	 * @return 标识与实体的配对，按标识升序
+	 */
+	std::map<EntityId, std::unique_ptr<Entity>> TakeEntities(const std::set<EntityId>& ids);
+
 	/** @brief 取全部实体标识，按升序 */
 	std::vector<EntityId> GetEntityIds() const;
 
@@ -73,9 +103,10 @@ public:
 	std::size_t GetEntityCount() const;
 
 	/**
-	 * @brief 按屏幕坐标选中实体，未命中则清除选择
+	 * @brief 按屏幕坐标选中实体，累加到已有选中项
 	 *
 	 * 坐标为 display 坐标，原点在渲染视图左下角。
+	 * 未命中任何实体时不清除已有选中——清除选中由 ClearSelection 负责。
 	 * 选中态是瞬时交互状态，不进撤销历史。
 	 *
 	 * @param displayX 显示坐标横轴，单位像素
@@ -88,6 +119,13 @@ public:
 
 	/** @brief 取当前选中的实体标识，未选中为空 */
 	std::vector<EntityId> GetSelectedEntityIds() const;
+
+	/**
+	 * @brief 取当前选中实体的摘要，未选中为空
+	 *
+	 * 与 GetSelectedEntityIds 同源，供上层拼装状态栏文本，避免上层为此接触几何类型。
+	 */
+	std::vector<EntitySummary> GetSelectedEntities() const;
 
 	/**
 	 * @brief 铸造一个放置序号，供业务层推算新实体的摆放位置

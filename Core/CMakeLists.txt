@@ -1,17 +1,20 @@
 add_library(Core SHARED
 	include/Core/AppController.h
+	include/Core/AppSignals.h
 	include/Core/Command.h
 	include/Core/CommandStack.h
 	include/Core/Commands.h
 	include/Core/CoreModule.h
 	include/Core/EntityId.h
 	include/Core/Scene.h
+	include/Core/Signal.h
 	src/AppController.cpp
 	src/CommandStack.cpp
 	src/Commands.cpp
 	src/Entity.cpp
 	src/Entity.h
 	src/Scene.cpp
+	src/Signal.cpp
 )
 
 target_include_directories(Core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

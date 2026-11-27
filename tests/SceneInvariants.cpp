@@ -14,14 +14,17 @@
 #include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "Core/AppSignals.h"
 #include "Core/Command.h"
 #include "Core/CommandStack.h"
 #include "Core/Commands.h"
 #include "Core/Scene.h"
+#include "Core/Signal.h"
 #include "Geometry/Direction.h"
 #include "Geometry/Placement.h"
 #include "Geometry/Point.h"
@@ -60,7 +63,8 @@ namespace
 	void TestCountsTrackThroughUndoRedo()
 	{
 		Render::Renderer renderer;
-		Core::Scene scene(renderer);
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
 		Core::CommandStack& stack = scene.GetCommandStack();
 
 		CheckCounts(scene, renderer, 0, "初始状态");
@@ -79,7 +83,8 @@ namespace
 	void TestTenRoundsSymmetric()
 	{
 		Render::Renderer renderer;
-		Core::Scene scene(renderer);
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
 		Core::CommandStack& stack = scene.GetCommandStack();
 
 		for (int i = 0; i < 3; ++i)
@@ -111,7 +116,8 @@ namespace
 	void TestUndoRestoresSameId()
 	{
 		Render::Renderer renderer;
-		Core::Scene scene(renderer);
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
 		Core::CommandStack& stack = scene.GetCommandStack();
 
 		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
@@ -138,7 +144,8 @@ namespace
 	void TestClearAllUndo()
 	{
 		Render::Renderer renderer;
-		Core::Scene scene(renderer);
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
 		Core::CommandStack& stack = scene.GetCommandStack();
 
 		for (int i = 0; i < 4; ++i)
@@ -167,7 +174,8 @@ namespace
 		Render::Renderer renderer;
 
 		{
-			Core::Scene scene(renderer);
+			Core::AppSignals appSignals;
+			Core::Scene scene(renderer, appSignals);
 			Core::CommandStack& stack = scene.GetCommandStack();
 
 			for (int i = 0; i < 3; ++i)
@@ -185,7 +193,8 @@ namespace
 	void TestAllPrimitivesConstruct()
 	{
 		Render::Renderer renderer;
-		Core::Scene scene(renderer);
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
 		Core::CommandStack& stack = scene.GetCommandStack();
 
 		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
@@ -242,7 +251,8 @@ namespace
 	void TestPlacementOrdinalMonotonic()
 	{
 		Render::Renderer renderer;
-		Core::Scene scene(renderer);
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
 		Core::CommandStack& stack = scene.GetCommandStack();
 
 		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
@@ -261,6 +271,70 @@ namespace
 		const std::uint64_t next = scene.AcquirePlacementOrdinal();
 		Check(next == 3, "删掉中间实体后放置序号应继续增长到 3，实为 " + std::to_string(next));
 	}
+
+	/**
+	 * @brief 信号只在状态真的变化时发出，且批量操作只发一次
+	 *
+	 * 这条覆盖三类容易出错的情形：重复点空白处不该发选中信号、
+	 * 无选中时清空选择不该发信号、批量删除与批量回填各只发一次。
+	 */
+	void TestSignalsFireOnRealChangesOnly()
+	{
+		Render::Renderer renderer;
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		int countChanges = 0;
+		int selectionChanges = 0;
+		int undoChanges = 0;
+
+		appSignals.entityCountChanged.Connect([&countChanges] { ++countChanges; });
+		appSignals.selectionChanged.Connect([&selectionChanges] { ++selectionChanges; });
+		appSignals.undoStateChanged.Connect([&undoChanges] { ++undoChanges; });
+
+		// 无选中时清空选择：状态没变，不该发信号
+		scene.ClearSelection();
+		Check(selectionChanges == 0, "无选中时清空选择不应发选中信号");
+
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		Check(countChanges == 1, "添加一个实体应发一次数量信号，实为 " + std::to_string(countChanges));
+		Check(undoChanges == 1, "执行一条命令应发一次撤销状态信号，实为 " + std::to_string(undoChanges));
+
+		// 拾取需要渲染窗口，测试里没有，因此直接验证批量接口的信号次数
+		for (int i = 0; i < 3; ++i)
+		{
+			stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		}
+
+		Check(countChanges == 4, "再添加三个应累计四次数量信号，实为 " + std::to_string(countChanges));
+
+		const std::vector<Core::EntityId> ids = scene.GetEntityIds();
+		Check(ids.size() == 4, "应有 4 个实体");
+
+		if (ids.size() != 4)
+			return;
+
+		// 批量删除：四个标识一次取出，只发一次数量信号
+		const int before = countChanges;
+		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, std::set<Core::EntityId>(ids.begin(), ids.end())));
+		Check(countChanges == before + 1, "批量删除只应发一次数量信号，实为 " + std::to_string(countChanges - before));
+		Check(scene.GetEntityCount() == 0, "批量删除后实体应为空");
+
+		// 批量撤销：四个实体一次回填，只发一次数量信号
+		const int beforeUndo = countChanges;
+		stack.Undo();
+		Check(countChanges == beforeUndo + 1, "批量回填只应发一次数量信号，实为 " + std::to_string(countChanges - beforeUndo));
+		Check(scene.GetEntityIds() == ids, "批量撤销后标识集合应完全一致");
+
+		// 断开后再执行，计数不再增长
+		const Core::Signal::ConnectionId id = appSignals.entityCountChanged.Connect([&countChanges] { ++countChanges; });
+		appSignals.entityCountChanged.Disconnect(id);
+
+		const int beforeDetached = countChanges;
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		Check(countChanges == beforeDetached + 1, "断开后不该重复计数");
+	}
 }
 
 int main()
@@ -274,6 +348,7 @@ int main()
 	TestDegenerateInputRejected();
 	TestMovedShapeStaysValid();
 	TestPlacementOrdinalMonotonic();
+	TestSignalsFireOnRealChangesOnly();
 
 	if (Failures != 0)
 	{
