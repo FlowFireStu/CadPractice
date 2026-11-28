@@ -2,9 +2,9 @@
 
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Core/AppSignals.h"
 #include "Entity.h"
@@ -259,7 +259,7 @@ void Scene::ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities
 	}
 }
 
-std::map<EntityId, std::unique_ptr<Entity>> Scene::TakeEntities(const std::set<EntityId>& ids)
+std::map<EntityId, std::unique_ptr<Entity>> Scene::TakeEntities(const std::vector<EntityId>& ids)
 {
 	std::map<EntityId, std::unique_ptr<Entity>> entities;
 	bool removedSelected = false;

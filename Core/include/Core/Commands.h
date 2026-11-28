@@ -6,7 +6,6 @@
 
 #include <map>
 #include <memory>
-#include <set>
 #include <utility>
 #include <vector>
 
@@ -141,9 +140,9 @@ public:
 	/**
 	 * @brief 构造命令
 	 * @param scene 目标场景，本命令只使用不拥有
-	 * @param ids 要移除的实体标识，不存在的忽略
+	 * @param ids 要移除的实体标识，顺序无关；不存在的与重复的均忽略
 	 */
-	RemoveEntitiesCommand(Scene& scene, std::set<EntityId> ids);
+	RemoveEntitiesCommand(Scene& scene, std::vector<EntityId> ids);
 	~RemoveEntitiesCommand() override;
 
 	void Execute() override;
@@ -152,7 +151,7 @@ public:
 
 private:
 	Scene& m_scene;
-	std::set<EntityId> m_ids;
+	std::vector<EntityId> m_ids;
 	std::map<EntityId, std::unique_ptr<Entity>> m_entities;
 };
 

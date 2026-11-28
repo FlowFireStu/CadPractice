@@ -124,7 +124,9 @@ class Entity
 
 ### 批量接口
 
-`TakeEntities` / `ReplaceEntities` 供批量删除与批量撤销使用，入参与返回都用 `std::set` / `std::map`：标识本身无序，顺序对调用方无意义，容器自己按标识升序即可。两个接口各自只发一次信号——决定发几次信号是 `Scene` 的责任，外部连续调 `TakeEntity` 导致发 N 次是外部的选择。
+`TakeEntities` / `ReplaceEntities` 供批量删除与批量撤销使用，各自只发一次信号——决定发几次信号是 `Scene` 的责任，外部连续调 `TakeEntity` 导致发 N 次是外部的选择。
+
+入参是**标识列表**（`std::vector<EntityId>`），与两个 getter 同型，查询结果可直接喂给批量操作；返回与回填是**标识到实体的配对**（`std::map`），按标识有序，撤销时无需重排。列表的顺序对调用方无意义，不存在的与重复的标识都被忽略。
 
 ## 业务动作与命令
 

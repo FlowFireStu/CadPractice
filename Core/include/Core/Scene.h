@@ -9,7 +9,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -91,10 +90,10 @@ public:
 
 	/**
 	 * @brief 批量取出实体并摘除渲染，只通知一次实体集合变化
-	 * @param ids 实体标识，不存在的忽略
+	 * @param ids 实体标识，顺序无关；不存在的与重复的均忽略
 	 * @return 标识与实体的配对，按标识升序
 	 */
-	std::map<EntityId, std::unique_ptr<Entity>> TakeEntities(const std::set<EntityId>& ids);
+	std::map<EntityId, std::unique_ptr<Entity>> TakeEntities(const std::vector<EntityId>& ids);
 
 	/** @brief 取全部实体标识，按升序 */
 	std::vector<EntityId> GetEntityIds() const;

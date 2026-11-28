@@ -14,7 +14,6 @@
 #include <cstdlib>
 #include <iostream>
 #include <memory>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -317,7 +316,7 @@ namespace
 
 		// 批量删除：四个标识一次取出，只发一次数量信号
 		const int before = countChanges;
-		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, std::set<Core::EntityId>(ids.begin(), ids.end())));
+		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, ids));
 		Check(countChanges == before + 1, "批量删除只应发一次数量信号，实为 " + std::to_string(countChanges - before));
 		Check(scene.GetEntityCount() == 0, "批量删除后实体应为空");
 

@@ -15,10 +15,6 @@ namespace Core
 class AppController;
 }
 
-QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindowUi; };
-QT_END_NAMESPACE
-
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
 
 /** @brief 主窗口 */
@@ -55,8 +51,7 @@ protected:
 
 private:
 	class Impl;
-	std::unique_ptr<Ui::MainWindowUi> m_ui;
-	std::shared_ptr<Impl> m_impl;
+	std::unique_ptr<Impl> m_impl;
 };
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

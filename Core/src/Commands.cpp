@@ -1,7 +1,6 @@
 #include "Core/Commands.h"
 
 #include <cstdint>
-#include <set>
 #include <utility>
 #include <vector>
 
@@ -184,7 +183,7 @@ void RemoveEntityCommand::Redo()
 	Execute();
 }
 
-RemoveEntitiesCommand::RemoveEntitiesCommand(Scene& scene, std::set<EntityId> ids)
+RemoveEntitiesCommand::RemoveEntitiesCommand(Scene& scene, std::vector<EntityId> ids)
 	: m_scene(scene)
 	, m_ids(std::move(ids))
 {
@@ -229,7 +228,7 @@ void ClearEntitiesCommand::Execute()
 		return;
 
 	const std::vector<EntityId> ids = m_scene.GetEntityIds();
-	m_entities = m_scene.TakeEntities(std::set<EntityId>(ids.begin(), ids.end()));
+	m_entities = m_scene.TakeEntities(ids);
 }
 
 void ClearEntitiesCommand::Undo()
