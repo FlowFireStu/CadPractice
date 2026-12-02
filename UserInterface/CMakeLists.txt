@@ -1,5 +1,4 @@
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
-find_package(VTK REQUIRED COMPONENTS GUISupportQt InteractionStyle)
 
 add_library(UserInterface SHARED
 	include/UserInterface/UserInterfaceModule.h
@@ -12,20 +11,18 @@ add_library(UserInterface SHARED
 
 target_include_directories(UserInterface PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_definitions(UserInterface PRIVATE CADPRACTICE_USERINTERFACE_BUILD)
+# 只链接 View：Render::Renderer 的类型经 View 的公共头前置声明即可传递，
+# 引擎接线全在 View 里，因此本模块不查找、不链接、也不包含任何引擎头文件。
 target_link_libraries(UserInterface PRIVATE
 	Core
-	Render
+	View
 	Qt6::Widgets
-	VTK::GUISupportQt
-	VTK::InteractionStyle
 )
 
 # 向运行时聚合目标登记本模块及其第三方库，供 EXE 收集 DLL
 target_link_libraries(CadPracticeRuntime INTERFACE
 	UserInterface
 	Qt6::Widgets
-	VTK::GUISupportQt
-	VTK::InteractionStyle
 )
 
 set_target_properties(UserInterface PROPERTIES AUTOMOC ON AUTOUIC ON)

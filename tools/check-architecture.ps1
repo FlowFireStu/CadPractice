@@ -22,24 +22,34 @@ $failures = New-Object System.Collections.Generic.List[string]
 $SourceDir = [System.IO.Path]::GetFullPath($SourceDir).TrimEnd('\', '/')
 $BinaryDir = [System.IO.Path]::GetFullPath($BinaryDir).TrimEnd('\', '/')
 
-# ---- 检查 1：Core.dll 不得有 VTK / OCCT 运行时依赖 ----
+# ---- 检查 1：Core.dll 与 UserInterface.dll 不得有 VTK / OCCT 运行时依赖 ----
 
-$coreDll = Join-Path $BinaryDir 'Core.dll'
-if (-not (Test-Path $coreDll)) {
-	$failures.Add("找不到 $coreDll，无法检查 Core 的运行时依赖")
-}
-elseif (-not (Test-Path $DumpbinPath)) {
-	# 找不到工具时不能静默通过：那会让这条约束失去保护
-	$failures.Add("找不到 dumpbin.exe：$DumpbinPath，无法检查 Core.dll 的运行时依赖")
-}
-else {
-	$out = & $DumpbinPath /nologo /dependents $coreDll 2>&1 | Out-String
+# Core 与引擎无关；UserInterface 是纯窗口模块，引擎接线全在 View 里。
+# 两条约束都是二进制级的，只能看实际依赖表。
+$engineFreeDlls = @(
+	@{ Name = 'Core.dll'; Why = '设计.md §3.3 要求 Core 与引擎无关' },
+	@{ Name = 'UserInterface.dll'; Why = '规划.md §2.5 要求 UserInterface 是纯窗口模块' }
+)
+
+foreach ($entry in $engineFreeDlls) {
+	$dll = Join-Path $BinaryDir $entry.Name
+	if (-not (Test-Path $dll)) {
+		$failures.Add("找不到 $dll，无法检查 $($entry.Name) 的运行时依赖")
+		continue
+	}
+	if (-not (Test-Path $DumpbinPath)) {
+		# 找不到工具时不能静默通过：那会让这条约束失去保护
+		$failures.Add("找不到 dumpbin.exe：$DumpbinPath，无法检查 $($entry.Name) 的运行时依赖")
+		continue
+	}
+
+	$out = & $DumpbinPath /nologo /dependents $dll 2>&1 | Out-String
 	$imports = [regex]::Matches($out, '(?im)^\s+([A-Za-z0-9_\-\.]+\.dll)\s*$') |
 		ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
 
 	$forbidden = $imports | Where-Object { $_ -match '^vtk' -or $_ -match '^TK' }
 	if ($forbidden) {
-		$failures.Add("Core.dll 出现引擎运行时依赖：" + ($forbidden -join ', ') + "（设计.md §3.3 要求 Core 与引擎无关）")
+		$failures.Add("$($entry.Name) 出现引擎运行时依赖：" + ($forbidden -join ', ') + "（$($entry.Why)）")
 	}
 }
 
@@ -48,7 +58,7 @@ else {
 # 只认类型名形态，避免把注释里的 "VTK"、"OCCT" 当成违规
 $thirdPartyPattern = '\b(vtk[A-Z][A-Za-z0-9]*|TopoDS_[A-Za-z0-9_]+|TopAbs_[A-Za-z0-9_]+|TopTools_[A-Za-z0-9_]+|TopExp_[A-Za-z0-9_]+|gp_[A-Za-z0-9_]+|BRep[A-Za-z0-9_]*|NCollection_[A-Za-z0-9_]+|TCollection_[A-Za-z0-9_]+|Standard_[A-Za-z0-9_]+|QVTK[A-Za-z0-9_]+|vtkSmartPointer|Handle\s*\()'
 
-$modules = @('Core', 'Geometry', 'Render', 'UserInterface')
+$modules = @('Core', 'Geometry', 'Render', 'View', 'UserInterface')
 foreach ($module in $modules) {
 	$includeRoot = Join-Path $SourceDir "$module/include/$module"
 	if (-not (Test-Path $includeRoot)) { continue }
@@ -67,7 +77,7 @@ foreach ($module in $modules) {
 
 $accessRules = @(
 	@{ Header = 'OcctShapeAccess.h'; Allowed = @('Geometry/src/', 'Render/src/') },
-	@{ Header = 'VtkRendererAccess.h'; Allowed = @('Render/src/', 'UserInterface/src/') }
+	@{ Header = 'VtkRendererAccess.h'; Allowed = @('Render/src/', 'View/src/') }
 )
 
 foreach ($rule in $accessRules) {

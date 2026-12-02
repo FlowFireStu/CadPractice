@@ -24,6 +24,7 @@ add_library(CadPracticeRuntime INTERFACE)
 add_subdirectory(Geometry)
 add_subdirectory(Render)
 add_subdirectory(Core)
+add_subdirectory(View)
 add_subdirectory(UserInterface)
 add_subdirectory(CadPractice)
 
