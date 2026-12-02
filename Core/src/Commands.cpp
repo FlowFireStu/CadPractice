@@ -58,19 +58,21 @@ AddPrimitiveCommand::AddPrimitiveCommand(Scene& scene)
 
 AddPrimitiveCommand::~AddPrimitiveCommand() = default;
 
-void AddPrimitiveCommand::Execute()
+bool AddPrimitiveCommand::Execute()
 {
 	// 标识非零表示已执行过，重复执行会留下无人记录的实体
 	if (m_id != 0)
-		return;
+		return false;
 
 	const Geometry::Point anchor = AnchorOf(m_scene.AcquirePlacementOrdinal());
 	Geometry::Shape shape = BuildShape(anchor);
 
 	if (shape.IsEmpty())
-		return;
+		return false;
 
 	m_id = m_scene.AddShape(shape);
+
+	return true;
 }
 
 void AddPrimitiveCommand::Undo()
@@ -159,13 +161,15 @@ RemoveEntitiesCommand::RemoveEntitiesCommand(Scene& scene, std::vector<EntityId>
 
 RemoveEntitiesCommand::~RemoveEntitiesCommand() = default;
 
-void RemoveEntitiesCommand::Execute()
+bool RemoveEntitiesCommand::Execute()
 {
 	// 已经取走过实体时不再重复取：那会先销毁手里这批实体，它们再也放不回去。
 	if (!m_entities.empty())
-		return;
+		return false;
 
 	m_entities = m_scene.TakeEntities(m_ids);
+
+	return !m_entities.empty();
 }
 
 void RemoveEntitiesCommand::Undo()
@@ -189,14 +193,16 @@ ClearEntitiesCommand::ClearEntitiesCommand(Scene& scene)
 
 ClearEntitiesCommand::~ClearEntitiesCommand() = default;
 
-void ClearEntitiesCommand::Execute()
+bool ClearEntitiesCommand::Execute()
 {
 	// 已经取走过实体时不再重复取：那会先销毁手里这批实体，它们再也放不回去。
 	if (!m_entities.empty())
-		return;
+		return false;
 
 	const std::vector<EntityId> ids = m_scene.GetEntityIds();
 	m_entities = m_scene.TakeEntities(ids);
+
+	return !m_entities.empty();
 }
 
 void ClearEntitiesCommand::Undo()

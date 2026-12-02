@@ -39,7 +39,7 @@ public:
 	explicit AddPrimitiveCommand(Scene& scene);
 	~AddPrimitiveCommand() override;
 
-	void Execute() override;
+	bool Execute() override;
 	void Undo() override;
 	void Redo() override;
 
@@ -124,7 +124,7 @@ public:
 	RemoveEntitiesCommand(Scene& scene, std::vector<EntityId> ids);
 	~RemoveEntitiesCommand() override;
 
-	void Execute() override;
+	bool Execute() override;
 	void Undo() override;
 	void Redo() override;
 
@@ -141,7 +141,7 @@ public:
 	explicit ClearEntitiesCommand(Scene& scene);
 	~ClearEntitiesCommand() override;
 
-	void Execute() override;
+	bool Execute() override;
 	void Undo() override;
 	void Redo() override;
 

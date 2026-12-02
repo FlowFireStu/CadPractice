@@ -12,7 +12,6 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
  * @brief 可执行、可撤销的操作
  *
  * 接口不认识任何业务对象：命令自己持有它需要操作的东西。
- * 三个方法职责不重叠：Execute 首次执行，Undo 恢复到执行前，Redo 恢复到撤销前。
  */
 class CADPRACTICE_CORE_API Command
 {
@@ -25,8 +24,13 @@ public:
 	Command(Command&&) = delete;
 	Command& operator=(Command&&) = delete;
 
-	virtual void Execute() = 0;
+	/** @brief 首次执行，返回是否真的改变了业务状态；空转返回 false，命令栈据此不入栈 */
+	virtual bool Execute() = 0;
+
+	/** @brief 撤销，恢复到执行前 */
 	virtual void Undo() = 0;
+
+	/** @brief 重做，恢复到撤销前 */
 	virtual void Redo() = 0;
 };
 

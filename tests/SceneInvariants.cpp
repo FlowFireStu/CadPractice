@@ -334,6 +334,46 @@ namespace
 		Check(entityChanges == beforeDetached + 1, "断开后不该重复计数");
 	}
 
+	/**
+	 * @brief 空转的命令不入撤销栈，也不清空重做栈
+	 *
+	 * 传空标识列表的删除命令什么也不做。若它入了栈，用户撤销一次无反应的操
+	 * 作，且此前撤销掉的内容再也重做不回来——这是数据层面的实际损失。
+	 */
+	void TestNoOpCommandNotPushed()
+	{
+		Render::Renderer renderer;
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+
+		// 先撤销，让重做栈里有一条记录
+		stack.Undo();
+		Check(!stack.CanUndo(), "撤销后撤销栈应为空");
+		Check(stack.CanRedo(), "撤销后应可重做");
+
+		// 空标识列表：没有实体被取出，命令空转，不该入栈
+		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, std::vector<Core::EntityId>{}));
+		Check(!stack.CanUndo(), "空转命令不该入撤销栈");
+		Check(stack.CanRedo(), "空转命令不该清空重做栈");
+
+		// 重做仍能还原被撤销的那个实体
+		stack.Redo();
+		Check(scene.GetEntityCount() == 1, "重做应还原实体");
+
+		// 清空空场景：没有实体可取，同样空转
+		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, scene.GetEntityIds()));
+		Check(scene.GetEntityCount() == 0, "删除后应为空");
+
+		stack.Execute(std::make_unique<Core::ClearEntitiesCommand>(scene));
+
+		// 空清空若被误压栈，这次撤销会落在它身上（什么都不做），实体数仍为 0
+		stack.Undo();
+		Check(scene.GetEntityCount() == 1, "撤销应落在删除命令上，实体应回来");
+	}
+
 	/** @brief 批量加入：只发一次信号、空入参不打扰订阅者、与单次加入共用计数器 */
 	void TestAddShapesBatch()
 	{
@@ -381,6 +421,7 @@ int main()
 	TestPlacementOrdinalMonotonic();
 	TestSignalsFireOnRealChangesOnly();
 	TestAddShapesBatch();
+	TestNoOpCommandNotPushed();
 
 	if (Failures != 0)
 	{

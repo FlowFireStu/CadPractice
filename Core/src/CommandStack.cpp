@@ -42,7 +42,9 @@ void CommandStack::Execute(std::unique_ptr<Command> command)
 	if (command == nullptr)
 		return;
 
-	command->Execute();
+	// 空转的命令不入栈：否则撤销一次没做事的操作毫无反应，且重做栈已被清空
+	if (!command->Execute())
+		return;
 
 	m_impl->undoStack.push_back(std::move(command));
 	m_impl->redoStack.clear();
