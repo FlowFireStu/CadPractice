@@ -11,3 +11,6 @@ install/
 *.vcxproj
 *.vcxproj.filters
 CMakeUserPresets.json
+
+# 工具本地状态
+.memory/
