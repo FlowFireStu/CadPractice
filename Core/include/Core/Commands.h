@@ -107,32 +107,11 @@ protected:
 	Geometry::Shape BuildShape(const Geometry::Point& anchor) const override;
 };
 
-/** @brief 移除一个实体，撤销时按原标识放回 */
-class CADPRACTICE_CORE_API RemoveEntityCommand final : public Command
-{
-public:
-	/**
-	 * @brief 构造命令
-	 * @param scene 目标场景，本命令只使用不拥有
-	 * @param id 要移除的实体标识
-	 */
-	RemoveEntityCommand(Scene& scene, EntityId id);
-	~RemoveEntityCommand() override;
-
-	void Execute() override;
-	void Undo() override;
-	void Redo() override;
-
-private:
-	Scene& m_scene;
-	EntityId m_id = 0;
-	std::unique_ptr<Entity> m_entity;
-};
-
 /**
  * @brief 移除一批实体，一次执行、一步撤销
  *
- * 与逐个执行 RemoveEntityCommand 的区别是信号只发一次、撤销只回退一步。
+ * 一次执行、一步撤销、只发一次信号。单个实体只是本命令元素数为 1 的特例，
+ * 不必为它单独开一个类。
  */
 class CADPRACTICE_CORE_API RemoveEntitiesCommand final : public Command
 {

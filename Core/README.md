@@ -100,7 +100,7 @@ class Entity
 
 | 信号 | 发出者 | 时机 |
 |---|---|---|
-| `entityCountChanged` | `Scene` | 增删实体，批量操作只发一次 |
+| `entitiesChanged` | `Scene` | 增删实体或按原标识替换，批量操作只发一次 |
 | `selectionChanged` | `Scene` | 选中集合真的变化时 |
 | `undoStateChanged` | `CommandStack` | 执行、撤销、重做之后 |
 
@@ -120,9 +120,14 @@ class Entity
 
 ### 批量接口
 
-`TakeEntities` / `ReplaceEntities` 供批量删除与批量撤销使用，各自只发一次信号——决定发几次信号是 `Scene` 的责任，外部连续调 `TakeEntity` 导致发 N 次是外部的选择。
+`AddShapes` / `TakeEntities` / `ReplaceEntities` 是批量的三个入口。决定发几次信号是 `Scene` 的责任：批量入口只发一次，外部连续调单数版导致 N 次是外部的选择。
 
-入参是**标识列表**（`std::vector<EntityId>`），与两个 getter 同型，查询结果可直接喂给批量操作；返回与回填是**标识到实体的配对**（`std::map`），按标识有序，撤销时无需重排。列表的顺序对调用方无意义，不存在的与重复的标识都被忽略。
+`AddShapes` 的返回值与入参**一一对应、同序**，调用方按位置就能回溯每个形状的去向；空入参直接返回空且不发信号。它与 `AddShape` 共用同一个标识计数器，因此批量之后的单次加入继续递增。
+
+其余两个批量接口入参是**标识列表**（`std::vector<EntityId>`），与两个 getter 同型，查询结果可直接喂给批量操作；返回与回填是**标识到实体的配对**（`std::map`），按标识有序，撤销时无需重排。列表的顺序对调用方无意义，不存在的与重复的标识都被忽略。
+
+**单数与复数不是重复**。一对一的按标识访问与按标识集合访问都是必需入口，前者让命令只持有它真正操作的那一个对象（`AddPrimitiveCommand` 的 `m_entity` 就是单个 `unique_ptr`），后者让一次操作只发一次信号。两者共用 `Impl::TakeRecord` / `InsertRecord`，内部实现没有重复。只有当复数版能完全顶替单数版、且单数版已无调用方时，那个单数版才是死代码——判断依据是**调用方的真实参数个数**，不是"为了整齐"。
+
 
 ## 业务动作与命令
 
@@ -134,7 +139,7 @@ class Entity
 | `CommandStack` | 公共头 | 只认识 `Command`，按顺序保存 |
 | `AddPrimitiveCommand` | 公共头 | 新增图元的骨架，派生类只实现 `BuildShape` |
 | `AddBoxCommand` 等五个 | 公共头 | 各实现一种图元的 `BuildShape` |
-| `RemoveEntityCommand` / `ClearEntitiesCommand` | 公共头 | 认识 `Scene`，实现移除操作 |
+| `RemoveEntitiesCommand` / `ClearEntitiesCommand` | 公共头 | 认识 `Scene`，实现移除操作 |
 | `Entity` | **内部头** | 只认识几何与自己的显隐状态，不认识渲染器与标识 |
 
 **框架与业务的分界**：`Command` 与 `CommandStack` 是通用设施，接口里不出现 `Scene`、`Entity` 或几何类型。命令自己持有它需要操作的东西，因此同一个栈可以服务任意业务。
@@ -143,7 +148,7 @@ class Entity
 
 **`Entity` 是内部类**：放进公共头会让 `UserInterface` 间接拿到几何类型定义，分层即失效。它只含形状与显隐状态，标识与渲染句柄都在 `Scene` 侧。
 
-**加业务动作**：在 `Commands.h` 加一个命令类，实现三个方法。标识在首次 `Execute` 时铸造（`Scene::AddShape`），`Undo` 后由命令暂存实体，`Redo` 按原标识放回。窗口层只创建命令、交给命令栈。
+**加业务动作**：在 `Commands.h` 加一个命令类，实现三个方法。标识在首次 `Execute` 时铸造（`Scene::AddShape`；一次加多个用 `AddShapes`），`Undo` 后由命令暂存实体，`Redo` 按原标识放回。窗口层只创建命令、交给命令栈。
 
 ### 新增图元只写一件事
 
@@ -193,5 +198,5 @@ Geometry::Placement PlacementAt(const Geometry::Point& anchor)
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；已确认不需要稳定，见 `docs/dev/规划.md` §2.3 |
 | 渲染器可被多场景共享，但当前只用了一个 | 代码已按共享正确实现，见上文 |
 | 无事务分组、无合并 | 见 `docs/dev/规划.md` §2.11 |
-| 删除靠点击选择，也可直接给标识 | 界面走「删除选中的几何体」，即 `RemoveEntitiesCommand`；`RemoveEntityCommand` 仍保留，供需要按标识精确删除的调用方使用，见 `docs/dev/规划.md` §2.4 |
+| 删除靠点击选择 | 界面走「删除选中的几何体」，即 `RemoveEntitiesCommand`；删除单个实体传只含一个标识的列表即可，不为它单开命令类，见 `docs/dev/规划.md` §2.4 |
 | 状态栏显示拓扑类型，不是图元种类 | `Entity` 只持有 `Shape`、没记录图元身份，选中长方体显示「实体」而非「长方体」，见 `docs/dev/决策记录.md` §12.3 |

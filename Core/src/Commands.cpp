@@ -151,36 +151,6 @@ Geometry::Shape AddRectangleCommand::BuildShape(const Geometry::Point& anchor) c
 	return Geometry::MakeRectangle(placement, DefaultRectangleSize, DefaultRectangleSize);
 }
 
-RemoveEntityCommand::RemoveEntityCommand(Scene& scene, EntityId id)
-	: m_scene(scene)
-	, m_id(id)
-{
-}
-
-RemoveEntityCommand::~RemoveEntityCommand() = default;
-
-void RemoveEntityCommand::Execute()
-{
-	if (m_entity != nullptr)
-		return;
-
-	m_entity = m_scene.TakeEntity(m_id);
-}
-
-void RemoveEntityCommand::Undo()
-{
-	if (m_entity == nullptr)
-		return;
-
-	m_scene.ReplaceEntity(m_id, std::move(m_entity));
-	m_entity.reset();
-}
-
-void RemoveEntityCommand::Redo()
-{
-	Execute();
-}
-
 RemoveEntitiesCommand::RemoveEntitiesCommand(Scene& scene, std::vector<EntityId> ids)
 	: m_scene(scene)
 	, m_ids(std::move(ids))

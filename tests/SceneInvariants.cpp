@@ -128,7 +128,7 @@ namespace
 		if (before.size() != 2)
 			return;
 
-		stack.Execute(std::make_unique<Core::RemoveEntityCommand>(scene, before.front()));
+		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, std::vector<Core::EntityId>{ before.front() }));
 		CheckCounts(scene, renderer, 1, "删除一个后");
 
 		stack.Undo();
@@ -264,7 +264,7 @@ namespace
 			return;
 
 		// 删掉中间一个，序号不应回退
-		stack.Execute(std::make_unique<Core::RemoveEntityCommand>(scene, ids[1]));
+		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, std::vector<Core::EntityId>{ ids[1] }));
 
 		const std::uint64_t next = scene.AcquirePlacementOrdinal();
 		Check(next == 3, "删掉中间实体后放置序号应继续增长到 3，实为 " + std::to_string(next));
@@ -283,11 +283,11 @@ namespace
 		Core::Scene scene(renderer, appSignals);
 		Core::CommandStack& stack = scene.GetCommandStack();
 
-		int countChanges = 0;
+		int entityChanges = 0;
 		int selectionChanges = 0;
 		int undoChanges = 0;
 
-		appSignals.entityCountChanged.Connect([&countChanges] { ++countChanges; });
+		appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
 		appSignals.selectionChanged.Connect([&selectionChanges] { ++selectionChanges; });
 		appSignals.undoStateChanged.Connect([&undoChanges] { ++undoChanges; });
 
@@ -296,7 +296,7 @@ namespace
 		Check(selectionChanges == 0, "无选中时清空选择不应发选中信号");
 
 		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
-		Check(countChanges == 1, "添加一个实体应发一次数量信号，实为 " + std::to_string(countChanges));
+		Check(entityChanges == 1, "添加一个实体应发一次实体变化信号，实为 " + std::to_string(entityChanges));
 		Check(undoChanges == 1, "执行一条命令应发一次撤销状态信号，实为 " + std::to_string(undoChanges));
 
 		// 拾取需要渲染窗口，测试里没有，因此直接验证批量接口的信号次数
@@ -305,7 +305,7 @@ namespace
 			stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
 		}
 
-		Check(countChanges == 4, "再添加三个应累计四次数量信号，实为 " + std::to_string(countChanges));
+		Check(entityChanges == 4, "再添加三个应累计四次实体变化信号，实为 " + std::to_string(entityChanges));
 
 		const std::vector<Core::EntityId> ids = scene.GetEntityIds();
 		Check(ids.size() == 4, "应有 4 个实体");
@@ -313,25 +313,58 @@ namespace
 		if (ids.size() != 4)
 			return;
 
-		// 批量删除：四个标识一次取出，只发一次数量信号
-		const int before = countChanges;
+		// 批量删除：四个标识一次取出，只发一次实体变化信号
+		const int before = entityChanges;
 		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, ids));
-		Check(countChanges == before + 1, "批量删除只应发一次数量信号，实为 " + std::to_string(countChanges - before));
+		Check(entityChanges == before + 1, "批量删除只应发一次实体变化信号，实为 " + std::to_string(entityChanges - before));
 		Check(scene.GetEntityCount() == 0, "批量删除后实体应为空");
 
-		// 批量撤销：四个实体一次回填，只发一次数量信号
-		const int beforeUndo = countChanges;
+		// 批量撤销：四个实体一次回填，只发一次实体变化信号
+		const int beforeUndo = entityChanges;
 		stack.Undo();
-		Check(countChanges == beforeUndo + 1, "批量回填只应发一次数量信号，实为 " + std::to_string(countChanges - beforeUndo));
+		Check(entityChanges == beforeUndo + 1, "批量回填只应发一次实体变化信号，实为 " + std::to_string(entityChanges - beforeUndo));
 		Check(scene.GetEntityIds() == ids, "批量撤销后标识集合应完全一致");
 
 		// 断开后再执行，计数不再增长
-		const Core::Signal::ConnectionId id = appSignals.entityCountChanged.Connect([&countChanges] { ++countChanges; });
-		appSignals.entityCountChanged.Disconnect(id);
+		const Core::Signal::ConnectionId id = appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
+		appSignals.entitiesChanged.Disconnect(id);
 
-		const int beforeDetached = countChanges;
+		const int beforeDetached = entityChanges;
 		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
-		Check(countChanges == beforeDetached + 1, "断开后不该重复计数");
+		Check(entityChanges == beforeDetached + 1, "断开后不该重复计数");
+	}
+
+	/** @brief 批量加入：只发一次信号、空入参不打扰订阅者、与单次加入共用计数器 */
+	void TestAddShapesBatch()
+	{
+		Render::Renderer renderer;
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
+
+		int entityChanges = 0;
+		appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
+
+		const std::vector<Geometry::Shape> shapes{
+			Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0),
+			Geometry::MakeSphere(Geometry::Point{ 0.0, 0.0, 0.0 }, 5.0),
+			Geometry::MakeCylinder(UnitPlacement(), 3.0, 8.0),
+		};
+
+		const std::vector<Core::EntityId> ids = scene.AddShapes(shapes);
+
+		Check(ids.size() == shapes.size(), "返回的标识数应与入参一致");
+		Check(entityChanges == 1, "批量加入只应发一次实体变化信号，实为 " + std::to_string(entityChanges));
+		CheckCounts(scene, renderer, 3, "批量加入三个形状后");
+
+		const Core::EntityId next = scene.AddShape(Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0));
+		Check(next > ids.back(), "批量之后的单次加入应继续递增");
+		CheckCounts(scene, renderer, 4, "再单个加入一个后");
+
+		const int beforeEmpty = entityChanges;
+		const std::vector<Core::EntityId> none = scene.AddShapes({});
+		Check(none.empty(), "空入参应返回空标识");
+		Check(entityChanges == beforeEmpty, "空入参不应发实体变化信号");
+		CheckCounts(scene, renderer, 4, "空入参后");
 	}
 }
 
@@ -347,6 +380,7 @@ int main()
 	TestMovedShapeStaysValid();
 	TestPlacementOrdinalMonotonic();
 	TestSignalsFireOnRealChangesOnly();
+	TestAddShapesBatch();
 
 	if (Failures != 0)
 	{
