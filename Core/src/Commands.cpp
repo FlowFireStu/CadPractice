@@ -67,9 +67,7 @@ void AddPrimitiveCommand::Execute()
 	const Geometry::Point anchor = AnchorOf(m_scene.AcquirePlacementOrdinal());
 	Geometry::Shape shape = BuildShape(anchor);
 
-	// 构造失败时不入场景。CommandStack 无法得知本次执行没做任何事，这条命令
-	// 仍会进入历史，撤销表现为空操作；当前默认尺寸都远大于引擎容差，路径不可达。
-	if (shape.GetType() == Geometry::ShapeType::Unknown)
+	if (shape.IsEmpty())
 		return;
 
 	m_id = m_scene.AddShape(shape);

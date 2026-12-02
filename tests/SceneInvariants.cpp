@@ -208,28 +208,27 @@ namespace
 	/** @brief 退化输入返回空形状，命令不入场景 */
 	void TestDegenerateInputRejected()
 	{
-		Check(Geometry::MakeBox(UnitPlacement(), 0.0, 10.0, 10.0).GetType() == Geometry::ShapeType::Unknown,
-			"零尺寸长方体应为空形状");
-		Check(Geometry::MakeCylinder(UnitPlacement(), 10.0, 0.0).GetType() == Geometry::ShapeType::Unknown,
-			"零高度圆柱应为空形状");
-		Check(Geometry::MakeSphere(Geometry::Point{ 0.0, 0.0, 0.0 }, 0.0).GetType() == Geometry::ShapeType::Unknown,
-			"零半径球应为空形状");
+		const Geometry::Shape zeroBox = Geometry::MakeBox(UnitPlacement(), 0.0, 10.0, 10.0);
+		Check(zeroBox.IsEmpty(), "零尺寸长方体应为空形状");
+		Check(zeroBox.GetType() == Geometry::ShapeType::Unknown, "空形状的类型应为 Unknown");
+
+		Check(Geometry::MakeCylinder(UnitPlacement(), 10.0, 0.0).IsEmpty(), "零高度圆柱应为空形状");
+		Check(Geometry::MakeSphere(Geometry::Point{ 0.0, 0.0, 0.0 }, 0.0).IsEmpty(), "零半径球应为空形状");
 
 		const Geometry::Point same{ 1.0, 2.0, 3.0 };
-		Check(Geometry::MakeLine(same, same).GetType() == Geometry::ShapeType::Unknown,
-			"重合端点的线段应为空形状");
+		Check(Geometry::MakeLine(same, same).IsEmpty(), "重合端点的线段应为空形状");
 
 		const Geometry::Placement invalid(
 			Geometry::Point{ 0.0, 0.0, 0.0 },
 			Geometry::Direction(0.0, 0.0, 1.0),
 			Geometry::Direction(0.0, 0.0, 2.0));
 		Check(!invalid.IsValid(), "参考轴与法向平行的摆放应为无效");
-		Check(Geometry::MakeBox(invalid, 10.0, 10.0, 10.0).GetType() == Geometry::ShapeType::Unknown,
-			"无效摆放的长方体应为空形状");
+		Check(Geometry::MakeBox(invalid, 10.0, 10.0, 10.0).IsEmpty(), "无效摆放的长方体应为空形状");
 
 		// 正常参数必须能构造出实体，避免上面的判定把有效输入也拒了
-		Check(Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0).GetType() == Geometry::ShapeType::Solid,
-			"正常参数的长方体应为实体");
+		const Geometry::Shape box = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+		Check(!box.IsEmpty(), "正常参数的长方体不应为空形状");
+		Check(box.GetType() == Geometry::ShapeType::Solid, "正常参数的长方体应为实体");
 	}
 
 	/** @brief 移动后的形状仍是有效空形状，查询不崩溃 */
@@ -240,10 +239,10 @@ namespace
 
 		Geometry::Shape moved(std::move(source));
 		Check(moved.GetType() == Geometry::ShapeType::Solid, "移动目标应为实体");
-		Check(source.GetType() == Geometry::ShapeType::Unknown, "移动源应为有效空形状");
+		Check(source.IsEmpty(), "移动源应为有效空形状");
 
 		// 再用一次源对象，确认它没被置空导致崩溃
-		Check(source.GetType() == Geometry::ShapeType::Unknown, "再次查询移动源不应崩溃");
+		Check(source.IsEmpty(), "再次查询移动源不应崩溃");
 	}
 
 	/** @brief 放置序号单调递增，删除后不回退 */

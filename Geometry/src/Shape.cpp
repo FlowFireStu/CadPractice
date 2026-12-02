@@ -93,10 +93,15 @@ Shape::~Shape() = default;
 
 ShapeType Shape::GetType() const
 {
-	if (m_impl->occtShape.IsNull())
+	if (IsEmpty())
 		return ShapeType::Unknown;
 
 	return ToShapeType(m_impl->occtShape.ShapeType());
+}
+
+bool Shape::IsEmpty() const
+{
+	return m_impl->occtShape.IsNull();
 }
 
 Shape ShapeAccess::CreateShape(const TopoDS_Shape& occtShape)

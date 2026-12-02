@@ -21,13 +21,13 @@ enum class ShapeType
 	Wire,       //!< 线框
 	Edge,       //!< 边
 	Vertex,     //!< 顶点
-	Unknown     //!< 未知或空
+	Unknown     //!< 未知：引擎返回了未映射的枚举值
 };
 
 /**
  * @brief 几何形状句柄
  *
- * 只能经 PrimitiveFactory 构造。拷贝只增加引擎的引用计数，不复制几何数据，
+ * 只能经工厂构造。拷贝只增加引擎的引用计数，不复制几何数据，
  * 因此可按值传递与保存。
  *
  * 移动后源对象被重建为空形状，继续使用不会崩溃。
@@ -44,7 +44,10 @@ public:
 	Shape(Shape&& other) noexcept;
 	Shape& operator=(Shape&& other) noexcept;
 
-	/** @brief 取形状类型，空形状返回 Unknown */
+	/** @brief 是否为空形状 */
+	bool IsEmpty() const;
+
+	/** @brief 取形状类型；空形状返回 Unknown */
 	ShapeType GetType() const;
 
 private:
