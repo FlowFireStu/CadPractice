@@ -19,7 +19,7 @@
 | 信号 | 界面反应 |
 |---|---|
 | `selectionChanged` | 状态栏文案、删除选中菜单置灰、重绘 |
-| `entityCountChanged` | 清空菜单置灰、重绘 |
+| `entitiesChanged` | 清空菜单置灰、重绘 |
 | `undoStateChanged` | 撤销与重做菜单置灰（不重绘） |
 
 新增操作时不必记得刷新界面——这是手动刷新必然遗漏的地方。`SignalBridge` 是唯一接触 `Core::Signal` 的地方。

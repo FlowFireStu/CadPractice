@@ -44,7 +44,7 @@ public:
 
 	void OnViewLeftButtonPressed(double displayX, double displayY);
 	void OnSelectionChanged();
-	void OnEntityCountChanged();
+	void OnEntitiesChanged();
 	void OnUndoStateChanged();
 
 	std::unique_ptr<Ui::MainWindowUi> ui;
@@ -88,12 +88,12 @@ MainWindow::Impl::Impl(MainWindow* window, std::shared_ptr<Core::AppController> 
 
 	// 界面状态一律由信号驱动：新增操作不必记得手动刷新任何控件
 	connect(bridge.get(), &SignalBridge::selectionChanged, window, [this] { OnSelectionChanged(); });
-	connect(bridge.get(), &SignalBridge::entityCountChanged, window, [this] { OnEntityCountChanged(); });
+	connect(bridge.get(), &SignalBridge::entitiesChanged, window, [this] { OnEntitiesChanged(); });
 	connect(bridge.get(), &SignalBridge::undoStateChanged, window, [this] { OnUndoStateChanged(); });
 
 	// 启动时按当前状态初始化一次，此后的变化全部走信号
 	OnSelectionChanged();
-	OnEntityCountChanged();
+	OnEntitiesChanged();
 	OnUndoStateChanged();
 }
 
@@ -191,7 +191,7 @@ void MainWindow::Impl::OnSelectionChanged()
 	view->Render();
 }
 
-void MainWindow::Impl::OnEntityCountChanged()
+void MainWindow::Impl::OnEntitiesChanged()
 {
 	Core::Scene& scene = controller->GetScene();
 	bool enabled = scene.GetEntityCount() > 0;

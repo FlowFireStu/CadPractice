@@ -20,8 +20,8 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 class CADPRACTICE_CORE_API AppSignals
 {
 public:
-	/** @brief 实体集合发生变化（增删、批量增删） */
-	Signal entityCountChanged;
+	/** @brief 实体集合发生变化：增删、批量增删、按原标识替换 */
+	Signal entitiesChanged;
 
 	/** @brief 选中集合发生变化 */
 	Signal selectionChanged;

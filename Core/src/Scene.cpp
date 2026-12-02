@@ -194,9 +194,30 @@ EntityId Scene::AddShape(const Geometry::Shape& shape)
 	const EntityId id = m_impl->nextId++;
 
 	m_impl->InsertRecord(id, std::make_unique<Entity>(shape));
-	m_impl->appSignals.entityCountChanged.Emit();
+	m_impl->appSignals.entitiesChanged.Emit();
 
 	return id;
+}
+
+std::vector<EntityId> Scene::AddShapes(const std::vector<Geometry::Shape>& shapes)
+{
+	if (shapes.empty())
+		return {};
+
+	std::vector<EntityId> ids;
+	ids.reserve(shapes.size());
+
+	for (const Geometry::Shape& shape : shapes)
+	{
+		const EntityId id = m_impl->nextId++;
+		m_impl->InsertRecord(id, std::make_unique<Entity>(shape));
+		ids.push_back(id);
+	}
+
+	// 一次发完：逐个发会让订阅者看到 N 次中间状态
+	m_impl->appSignals.entitiesChanged.Emit();
+
+	return ids;
 }
 
 void Scene::ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity)
@@ -208,10 +229,41 @@ void Scene::ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity)
 	const bool wasSelected = it != m_impl->records.end() && it->second.selected;
 
 	m_impl->InsertRecord(id, std::move(entity));
-	m_impl->appSignals.entityCountChanged.Emit();
+	m_impl->appSignals.entitiesChanged.Emit();
 
 	// 记录被替换后选中态归零：原记录若被选中，选中集合确实少了一项
 	if (wasSelected)
+	{
+		m_impl->appSignals.selectionChanged.Emit();
+	}
+}
+
+void Scene::ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities)
+{
+	if (entities.empty())
+		return;
+
+	bool inserted = false;
+	bool replacedSelected = false;
+
+	for (auto& entry : entities)
+	{
+		if (entry.second == nullptr)
+			continue;
+
+		const auto it = m_impl->records.find(entry.first);
+		replacedSelected = replacedSelected || (it != m_impl->records.end() && it->second.selected);
+
+		m_impl->InsertRecord(entry.first, std::move(entry.second));
+		inserted = true;
+	}
+
+	if (inserted)
+	{
+		m_impl->appSignals.entitiesChanged.Emit();
+	}
+
+	if (replacedSelected)
 	{
 		m_impl->appSignals.selectionChanged.Emit();
 	}
@@ -227,7 +279,7 @@ std::unique_ptr<Entity> Scene::TakeEntity(EntityId id)
 	const bool wasSelected = it->second.selected;
 	std::unique_ptr<Entity> entity = m_impl->TakeRecord(id);
 
-	m_impl->appSignals.entityCountChanged.Emit();
+	m_impl->appSignals.entitiesChanged.Emit();
 
 	if (wasSelected)
 	{
@@ -235,28 +287,6 @@ std::unique_ptr<Entity> Scene::TakeEntity(EntityId id)
 	}
 
 	return entity;
-}
-
-void Scene::ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities)
-{
-	if (entities.empty())
-		return;
-
-	bool replacedSelected = false;
-
-	for (auto& entry : entities)
-	{
-		const auto it = m_impl->records.find(entry.first);
-		replacedSelected = replacedSelected || (it != m_impl->records.end() && it->second.selected);
-		m_impl->InsertRecord(entry.first, std::move(entry.second));
-	}
-
-	m_impl->appSignals.entityCountChanged.Emit();
-
-	if (replacedSelected)
-	{
-		m_impl->appSignals.selectionChanged.Emit();
-	}
 }
 
 std::map<EntityId, std::unique_ptr<Entity>> Scene::TakeEntities(const std::vector<EntityId>& ids)
@@ -277,7 +307,7 @@ std::map<EntityId, std::unique_ptr<Entity>> Scene::TakeEntities(const std::vecto
 
 	if (!entities.empty())
 	{
-		m_impl->appSignals.entityCountChanged.Emit();
+		m_impl->appSignals.entitiesChanged.Emit();
 	}
 
 	if (removedSelected)

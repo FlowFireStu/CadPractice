@@ -69,6 +69,13 @@ public:
 	EntityId AddShape(const Geometry::Shape& shape);
 
 	/**
+	 * @brief 批量加入形状并挂载渲染
+	 * @param shapes 几何形状列表
+	 * @return 新标识，与入参同序，调用方按位置即可回溯每个形状的去向
+	 */
+	std::vector<EntityId> AddShapes(const std::vector<Geometry::Shape>& shapes);
+
+	/**
 	 * @brief 按指定标识放回实体并挂载渲染，用于撤销回填
 	 * @param id 原标识，已存在时先移除原有实体
 	 * @param entity 实体，所有权转移给场景
@@ -76,17 +83,17 @@ public:
 	void ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity);
 
 	/**
+	 * @brief 批量放回实体并挂载渲染，只通知一次实体集合变化，用于批量撤销
+	 * @param entities 标识与实体的配对，所有权转移给场景
+	 */
+	void ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities);
+
+	/**
 	 * @brief 取出实体并摘除渲染
 	 * @param id 实体标识
 	 * @return 实体；标识不存在时为空
 	 */
 	std::unique_ptr<Entity> TakeEntity(EntityId id);
-
-	/**
-	 * @brief 批量放回实体并挂载渲染，只通知一次实体集合变化，用于批量撤销
-	 * @param entities 标识与实体的配对，所有权转移给场景
-	 */
-	void ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities);
 
 	/**
 	 * @brief 批量取出实体并摘除渲染，只通知一次实体集合变化

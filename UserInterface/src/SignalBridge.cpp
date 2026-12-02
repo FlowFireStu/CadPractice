@@ -8,14 +8,14 @@ SignalBridge::SignalBridge(Core::AppSignals& appSignals, QObject* parent)
 	: QObject(parent)
 	, m_appSignals(appSignals)
 {
-	m_entityCountId = m_appSignals.entityCountChanged.Connect([this] { emit entityCountChanged(); });
+	m_entitiesId = m_appSignals.entitiesChanged.Connect([this] { emit entitiesChanged(); });
 	m_selectionId = m_appSignals.selectionChanged.Connect([this] { emit selectionChanged(); });
 	m_undoStateId = m_appSignals.undoStateChanged.Connect([this] { emit undoStateChanged(); });
 }
 
 SignalBridge::~SignalBridge()
 {
-	m_appSignals.entityCountChanged.Disconnect(m_entityCountId);
+	m_appSignals.entitiesChanged.Disconnect(m_entitiesId);
 	m_appSignals.selectionChanged.Disconnect(m_selectionId);
 	m_appSignals.undoStateChanged.Disconnect(m_undoStateId);
 }

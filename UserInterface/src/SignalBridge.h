@@ -42,7 +42,7 @@ public:
 
 signals:
 	/** @brief 实体集合发生变化 */
-	void entityCountChanged();
+	void entitiesChanged();
 
 	/** @brief 选中集合发生变化 */
 	void selectionChanged();
@@ -52,7 +52,7 @@ signals:
 
 private:
 	Core::AppSignals& m_appSignals;
-	Core::Signal::ConnectionId m_entityCountId = 0;
+	Core::Signal::ConnectionId m_entitiesId = 0;
 	Core::Signal::ConnectionId m_selectionId = 0;
 	Core::Signal::ConnectionId m_undoStateId = 0;
 };
