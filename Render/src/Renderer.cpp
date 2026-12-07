@@ -45,12 +45,12 @@ public:
 		double originalColor[3]{};
 	};
 
-	vtkSmartPointer<vtkRenderer> renderer = vtkSmartPointer<vtkRenderer>::New();
+	vtkNew<vtkRenderer> renderer;
 
 	std::map<RenderHandle, RenderObject> renderObjects;
 
 	/** @brief 拾取器，内部另有一份 actor 映射，与 renderObjects 表在 AddShape / RemoveObject 里成对维护 */
-	vtkSmartPointer<IVtkTools_ShapePicker> picker = vtkSmartPointer<IVtkTools_ShapePicker>::New();
+	vtkNew<IVtkTools_ShapePicker> picker;
 
 	RenderHandle nextHandle = 1;
 };

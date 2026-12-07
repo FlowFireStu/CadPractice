@@ -75,7 +75,9 @@ RenderView::Impl::Impl(RenderView* renderView, vtkRenderer* renderer)
 
 	if (interactor != nullptr)
 	{
-		interactor->SetInteractorStyle(SelectionStyle::New());
+		// 必须经 vtkNew 交出：interactor 只额外注册它自己的引用，
+		// 裸 New() 返回的那一份没有归属者，会让 style 永不释放
+		interactor->SetInteractorStyle(vtkNew<SelectionStyle>());
 
 		selectionObserver = vtkSmartPointer<vtkCallbackCommand>::New();
 		selectionObserver->SetCallback(&Impl::OnLeftButtonPressed);

@@ -38,7 +38,7 @@ public:
 	 * @param handler 处理函数，不得在内部修改信号所属对象的状态
 	 * @return 连接句柄，用于断开
 	 */
-	ConnectionId Connect(std::function<void()> handler) const;
+	ConnectionId Connect(std::function<void()> handler);
 
 	/**
 	 * @brief 断开连接
@@ -47,7 +47,7 @@ public:
 	void Disconnect(ConnectionId id);
 
 	/** @brief 通知全部处理函数 */
-	void Emit();
+	void Emit() const;
 
 private:
 	class Impl;

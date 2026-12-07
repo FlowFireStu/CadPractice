@@ -2,7 +2,6 @@
 #include <QSurfaceFormat>
 #include <QVTKOpenGLNativeWidget.h>
 
-#include "Core/AppController.h"
 #include "UserInterface/MainWindow.h"
 
 int main(int argc, char* argv[])

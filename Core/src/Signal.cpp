@@ -22,7 +22,7 @@ Signal::Signal()
 
 Signal::~Signal() = default;
 
-Signal::ConnectionId Signal::Connect(std::function<void()> handler) const
+Signal::ConnectionId Signal::Connect(std::function<void()> handler)
 {
 	if (!handler)
 		return 0;
@@ -46,7 +46,7 @@ void Signal::Disconnect(ConnectionId id)
 	}
 }
 
-void Signal::Emit()
+void Signal::Emit() const
 {
 	// 拷贝处理函数表：处理函数里断开连接会修改原表，直接遍历会失效
 	const std::vector<std::pair<ConnectionId, std::function<void()>>> snapshot = m_impl->handlers;
