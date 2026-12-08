@@ -74,6 +74,12 @@
 
 几何引擎的组件式查找还需要写全依赖闭包，规则见 `docs/dev/设计.md` §6.3。
 
+### freetype 的部署责任在本模块
+
+`TKService.dll` 静态导入 `freetype.dll`，但 OCCT 只提供 DLL、不提供导入库，`$<TARGET_RUNTIME_DLLS>` 收集不到它。
+
+所以本模块的构建脚本从 `OpenCASCADE_INSTALL_PREFIX` 推导路径后显式拷贝，Debug 取 `bind/`、其余配置取 `bin/`。全项目共用同一输出目录，一处拷贝即可覆盖 EXE 与各测试目标。
+
 ## 已知边界
 
 | 边界 | 说明 |

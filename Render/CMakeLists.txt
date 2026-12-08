@@ -34,3 +34,13 @@ target_link_libraries(CadPracticeRuntime INTERFACE
 	VTK::InteractionStyle
 	TKIVtk
 )
+
+# TKService 静态导入 freetype.dll，但它没有导入库，TARGET_RUNTIME_DLLS 收集不到，只能显式拷贝。
+# 路径从 OCCT 安装位置推导；Debug 版在 bind/，其余配置在 bin/。
+set(CADPRACTICE_FREETYPE_DLL
+	"$<IF:$<CONFIG:Debug>,${OpenCASCADE_INSTALL_PREFIX}/win64/vc14/bind,${OpenCASCADE_INSTALL_PREFIX}/win64/vc14/bin>/freetype.dll")
+
+add_custom_command(TARGET Render POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different
+		"${CADPRACTICE_FREETYPE_DLL}" "$<TARGET_FILE_DIR:Render>"
+)
