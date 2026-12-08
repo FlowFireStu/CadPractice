@@ -16,35 +16,45 @@
 
 | 类 | 职责 | 知道什么 |
 |---|---|---|
-| `AppController` | 装配：持有渲染器与场景，经访问器交给上层 | 知道两个下级模块的存在 |
-| `Scene` | 业务：持有实体与命令栈，驱动渲染 | 知道几何与渲染的接口 |
-| `CommandStack` | 历史：按顺序保存并执行命令 | 只认识 `Command` |
-| `Command` 及各具体命令 | 操作：可执行、可逆的一次业务动作 | 具体命令知道场景 |
+| `AppController` | 装配：持有渲染器、场景、编辑器与信号，经访问器交给上层 | 知道下级模块的存在 |
+| `SceneEditor` | 业务：造什么几何、多大、摆在哪、读哪个文件 | 知道场景与命令 |
+| `Editor` | 历史：持有命令栈，提供撤销重做与入栈入口 | 只认识 `Command` |
+| `Command` 及各具体命令 | 操作：可执行、可逆的一次数据变更 | 具体命令认识场景 |
+| `Scene` | 数据：持有实体、驱动渲染、发出信号 | 知道几何与渲染的接口 |
+| `CommandStack`（内部） | 按顺序保存命令 | 只认识 `Command` |
 | `Entity`（内部） | 实体：形状与显隐状态 | 认识几何，不认识渲染器与标识 |
 
-职责边界靠**类**划分而非 DLL 边界：组装根只做装配，场景只做业务。拆成两个 DLL 的收益（概念清晰）小于成本（多一个 DLL、多一套导出宏、多一次模块登记、多一倍的头文件目录）；等业务真正长起来再按真实代码拆分，依据比猜测可靠。
+职责边界靠**类**划分而非 DLL 边界：组装根只做装配，编辑器只做业务，场景只做数据。拆成多个 DLL 的收益（概念清晰）小于成本（多一个 DLL、多一套导出宏、多一次模块登记、多一倍的头文件目录）。
+
+完整的职责划分表见 `docs/dev/类职责.md`。
 
 ## 设计要点
 
 ### 单一组装根
 
-全系统只有这里持有渲染器与场景，也是它们生命周期的唯一拥有者。
+全系统只有这里持有渲染器、场景与编辑器，也是它们生命周期的唯一拥有者。
 
 所有权唯一，上层拿到的是引用——"必然有效且非拥有"。
 
-这条是本模块存在的理由，也是整个分层能成立的原因：装配权集中在 `Core`，其他模块之间才可能互不相识。几何模块不知道渲染模块存在，窗口层不知道几何类型存在。
+**场景不对外暴露**：`AppController` 只交出 `SceneEditor`，界面层因此无法绕过业务层直接改场景或编辑历史。这条由接口保证，不是靠自觉。
 
 ### 生命周期顺序
 
-场景只持有渲染器的**引用**，所以渲染器必须先生存、后消亡。
+场景只持有渲染器的**引用**，编辑器只持有场景的**引用**，所以顺序必须是渲染器 → 场景 → 编辑器。
 
 这个约束由组装根内成员的声明顺序保证：声明顺序即构造顺序，析构时逆序。不需要靠注释提醒，结构本身决定了正确性。
 
 **为什么场景不持有渲染器**：持有则场景必须知道渲染器的生命周期，且两者会争夺所有权。用引用表达"只使用不拥有"。
 
-**为什么是引用而不是指针**：`Renderer` 是组装根的成员，`Scene` 用 `{renderer}` 初始化，两者同生同死，"没有渲染器"在结构上不可能出现。指针只会得到"永远非空"的指针，每个使用点判空是无效成本。真需要"无渲染器场景"（离屏批处理、无头导出）时再改，那时要一并回答"没渲染器时业务方法怎么办"。
+**为什么是引用而不是指针**：三者同生同死，"没有渲染器"在结构上不可能出现。指针只会得到"永远非空"的指针，每个使用点判空是无效成本。
 
 渲染器可以被多个场景共享，因此场景的操作只影响自己登记过的对象，`Renderer` 不提供"清空整个渲染器"的入口——调它就是误删别人的渲染对象。
+
+### 编辑历史归编辑器
+
+`SceneEditor` 继承 `Editor`，历史存在基类里。**场景不持有命令栈**：历史记录的是"对场景做过的编辑"，而编辑由编辑器执行。
+
+栈不出现在公共头，外部只能经 `Editor` 的 `Undo` / `Redo` / `CanUndo` / `CanRedo` 访问；子类经 protected 的 `Apply` 入栈。这样入栈与清空重做栈这一对操作收在一处，调用方无法只做一半。
 
 ### 实体持有
 
@@ -131,48 +141,48 @@ class Entity
 
 ## 业务动作与命令
 
-业务操作表达为**可执行、可逆的命令**，由场景的命令栈执行：
+业务动作由 `SceneEditor` 决定，表达为**可执行、可逆的命令**，由 `Editor` 持有的命令栈执行：
 
 | 类型 | 位置 | 认识什么 |
 |---|---|---|
 | `Command` | 公共头 | 什么都不认识——只有 `Execute` / `Redo` / `Undo` 三个方法 |
-| `CommandStack` | 公共头 | 只认识 `Command`，按顺序保存 |
-| `AddPrimitiveCommand` | 公共头 | 新增图元的骨架，派生类只实现 `BuildShape` |
-| `AddBoxCommand` 等五个 | 公共头 | 各实现一种图元的 `BuildShape` |
-| `ImportShapesCommand` | 公共头 | 认识几何模块的读取器，**构造时**读文件 |
-| `RemoveEntitiesCommand` / `ClearEntitiesCommand` | 公共头 | 认识 `Scene`，实现移除操作 |
+| `Editor` | 公共头 | 持有命令栈，提供撤销重做与入栈入口 |
+| `CommandStack` | **内部头** | 只认识 `Command`，按顺序保存 |
+| `AddShapesCommand` | 公共头 | 把给定形状加入场景 |
+| `RemoveEntitiesCommand` | 公共头 | 认识 `Scene`，按标识移除 |
+| `SceneEditor` | 公共头 | 业务决策，造形状并交给命令 |
 | `Entity` | **内部头** | 只认识几何与自己的显隐状态，不认识渲染器与标识 |
 
 **框架与业务的分界**：`Command` 与 `CommandStack` 是通用设施，接口里不出现 `Scene`、`Entity` 或几何类型。命令自己持有它需要操作的东西，因此同一个栈可以服务任意业务。
 
-**栈归场景所有**：组合而非继承。一个栈只记录一个场景的历史，场景析构时历史一并销毁。`Impl` 里命令栈声明在记录表之后，析构时命令先于记录表销毁，命令的析构不访问场景。
+**命令只有两个类**。这不是"图省事"，而是把业务知识剥离之后的必然结果：命令只认识「形状」与「标识」，不认识长方体、不认识摆放、不认识文件。因此布尔运算、草图等将来产生的形状同样走 `AddShapesCommand`，不必新增命令类。
 
-**`Entity` 是内部类**：放进公共头会让 `UserInterface` 间接拿到几何类型定义，分层即失效。它只含形状与显隐状态，标识与渲染句柄都在 `Scene` 侧。
+**加业务动作**：在 `SceneEditor` 加一个方法，内部决定造什么、再 `Apply` 一个命令。**不要新建命令类**，除非它带来新的数据变更语义。
 
-**加业务动作**：在 `Commands.h` 加一个命令类，实现三个方法。标识在首次 `Execute` 时铸造（`Scene::AddShape`；一次加多个用 `AddShapes`），`Undo` 后由命令暂存实体，`Redo` 按原标识放回。窗口层只创建命令、交给命令栈。
+**`Execute` 返回是否真的改变了业务状态**。空转（如形状列表为空、标识列表为空）返回 false，`CommandStack` 据此不入栈、不清重做栈——否则用户撤销一条没做事的命令毫无反应，且此前撤销掉的内容再也重做不回来。`Undo` / `Redo` 不返回状态：能进栈的命令必定有效执行过，栈严格 LIFO、容量只从最旧一端淘汰，撤销时场景状态恰在该命令执行之后。
 
-**`Execute` 返回是否真的改变了业务状态**。空转（如形状构造失败、标识列表为空）返回 false，`CommandStack` 据此不入栈、不清重做栈——否则用户撤销一条没做事的命令毫无反应，且此前撤销掉的内容再也重做不回来。`Undo` / `Redo` 不返回状态：能进栈的命令必定有效执行过，栈严格 LIFO、容量只从最旧一端淘汰，撤销时场景状态恰在该命令执行之后。
+### 业务决策在编辑器，不在命令
 
-### 新增图元只写一件事
-
-`AddPrimitiveCommand` 承担了所有"新增"命令的共同步骤：铸造标识、按放置序号推算锚点、造形状、实体入表、撤销时取回、重做时按原标识放回。派生类只回答一个问题——**给定锚点，造什么形状**：
+`SceneEditor` 承担所有"造什么"的判断：默认尺寸、按放置序号推算锚点、朝向约定、文件读入。命令只负责把结果放进场景并支持撤销：
 
 ```cpp
-Geometry::Shape AddCylinderCommand::BuildShape(const Geometry::Point& anchor) const
+EntityId SceneEditor::AddCylinder()
 {
-	const Geometry::Placement placement = PlacementAt(anchor);
+	const Geometry::Point anchor = AnchorOf(m_impl->AcquirePlacementOrdinal());
 
-	return Geometry::MakeCylinder(frame, DefaultCylinderRadius, DefaultCylinderHeight);
+	return AddShape(Geometry::MakeCylinder(PlacementAt(anchor), DefaultCylinderRadius, DefaultCylinderHeight));
 }
 ```
 
-锚点的语义由图元自己解释：长方体当角点、球当球心（并自行抬高一个半径）、圆柱当底面圆心。基类不关心这个区别。
+锚点的语义由各方法自己解释：长方体当角点、球当球心（并自行抬高一个半径）、圆柱当底面圆心。
 
-### 朝向是业务决策，在命令里给出
+**空形状不入场景**：`AddShape` 里先判 `IsEmpty()`，退化输入不会变成实体。
+
+### 朝向是业务决策，在编辑器里给出
 
 几何层的工厂函数接受 `Placement`，由调用方决定朝向；`MakeSphere` / `MakeLine` 不接受，它们各向同性或已由两点确定。
 
-命令层用 `PlacementAt(anchor)` 给出摆放：
+编辑器用 `PlacementAt(anchor)` 给出摆放：
 
 ```cpp
 Geometry::Placement PlacementAt(const Geometry::Point& anchor)
@@ -184,32 +194,35 @@ Geometry::Placement PlacementAt(const Geometry::Point& anchor)
 }
 ```
 
-### 放置序号必须由场景铸造
+### 放置序号由编辑器铸造
 
-`Scene::AcquirePlacementOrdinal()` 铸造单调递增、永不复用的序号，供推算摆放位置，不参与身份判断。
+`SceneEditor::Impl::AcquirePlacementOrdinal()` 铸造单调递增、永不复用的序号，供推算摆放位置，不参与身份判断。
 
-### 文件导入：读取在构造时完成
+它是**业务策略**，因此不在场景里：场景只负责身份标识（`nextId`），"新实体摆在哪"是编辑器的判断。
 
-`ImportShapesCommand` 在**构造函数里**读文件，失败状态存成员、经 `GetStatus()` 查询；`Execute` 只用已读入的形状，不再访问磁盘。
+### 文件导入
 
-**为什么不在 `Execute` 里读**：命令栈会销毁执行失败的命令，而 `Execute` 只返回 bool，失败原因没有存放位置。读取放在构造里，失败的命令对象仍然存活，原因可以交出去。附带好处是重做不碰磁盘——文件被删改都不影响重做。
+`SceneEditor::ImportShapes(path)` 读文件、判失败、成功则 `Apply` 一个 `AddShapesCommand`。读取在命令**之外**完成，因此失败原因可以正常返回给调用方。
 
-**为什么不继承 `AddPrimitiveCommand`**：那个基类的核心是按放置序号推算锚点，读入的形状自带绝对坐标，没有锚点可言。两者共用的是 `Scene::AddShapes`。
+**为什么读取不在命令里**：命令栈会销毁执行失败的命令，而 `Execute` 只返回 bool，失败原因没有存放位置。读取在命令之外，失败时根本没有命令对象，原因经 `ImportStatus` 直接返回。
 
-**`ImportStatus` 在本模块重新定义**，不转发 `Geometry::ReadStatus`：几何模块的头文件是 `Core` 的私有依赖，转发会让窗口层的公共头被迫依赖几何模块。
+**附带好处**：命令只持有已读入的形状，`Redo` 不碰磁盘——文件在导入后被删改都不影响重做。
+
+**`ImportStatus` 在本模块定义**，不转发 `Geometry::ReadStatus`：几何模块的头文件是 `Core` 的私有依赖，转发会让窗口层的公共头被迫依赖几何模块。
 
 ### 公共头里为什么出现 `Geometry::Shape`
 
-`Commands.h` 里 `BuildShape` 的返回类型是 `Geometry::Shape`。`Shape`、`Point`、`Direction`、`Placement` 都是本项目自定义的契约类型，不是引擎类型；引擎类型只出现在 `detail/OcctShapeAccess.h` 与 Geometry 的实现文件里。`Commands.h` 对这些类型只做前置声明，分层由编译器强制。
+`Commands.h` 与 `SceneEditor.h` 里出现 `Geometry::Shape`。`Shape`、`Point`、`Direction`、`Placement` 都是本项目自定义的契约类型，不是引擎类型；引擎类型只出现在 `detail/OcctShapeAccess.h` 与 Geometry 的实现文件里。这两个头对 `Shape` 只做前置声明，分层由编译器强制。
 
 ## 已知边界
 
 | 边界 | 说明 |
 |---|---|
-| 五类图元，无参数化入口 | 尺寸与位置全部由命令内部决定，用户不能指定；见 `docs/dev/规划.md` §2.1 |
+| 五类图元，无参数化入口 | 尺寸与位置全部由 `SceneEditor` 内部决定，用户不能指定；见 `docs/dev/规划.md` §2.1 |
 | 无隐藏/显示开关 | 显隐状态已在 `Entity` 中，尚无 UI 入口 |
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；已确认不需要稳定，见 `docs/dev/规划.md` §2.3 |
 | 渲染器可被多场景共享，但当前只用了一个 | 代码已按共享正确实现，见上文 |
 | 无事务分组、无合并 | 见 `docs/dev/规划.md` §2.11 |
 | 删除靠点击选择 | 界面走「删除选中的几何体」，即 `RemoveEntitiesCommand`；删除单个实体传只含一个标识的列表即可，不为它单开命令类，见 `docs/dev/规划.md` §2.4 |
 | 状态栏显示拓扑类型，不是图元种类 | `Entity` 只持有 `Shape`、没记录图元身份，选中长方体显示「实体」而非「长方体」，见 `docs/dev/决策记录.md` §12.3 |
+| `SceneEditor` 是唯一的业务层 | 第二个业务层（草图、文档）落地时，`Editor` 基类直接复用，无需改历史机制 |

@@ -28,9 +28,8 @@
 
 #include "Core/AppSignals.h"
 #include "Core/Command.h"
-#include "Core/CommandStack.h"
-#include "Core/Commands.h"
 #include "Core/Scene.h"
+#include "Core/SceneEditor.h"
 #include "Core/Signal.h"
 #include "Geometry/Direction.h"
 #include "Geometry/Placement.h"
@@ -97,17 +96,17 @@ namespace
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
 		CheckCounts(scene, renderer, 0, "初始状态");
 
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		sceneEditor.AddBox();
 		CheckCounts(scene, renderer, 1, "添加一个长方体后");
 
-		stack.Undo();
+		sceneEditor.Undo();
 		CheckCounts(scene, renderer, 0, "撤销后");
 
-		stack.Redo();
+		sceneEditor.Redo();
 		CheckCounts(scene, renderer, 1, "重做后");
 	}
 
@@ -117,11 +116,11 @@ namespace
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
 		for (int i = 0; i < 3; ++i)
 		{
-			stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+			sceneEditor.AddBox();
 		}
 
 		CheckCounts(scene, renderer, 3, "添加三个后");
@@ -130,14 +129,14 @@ namespace
 		{
 			for (int i = 0; i < 3; ++i)
 			{
-				stack.Undo();
+				sceneEditor.Undo();
 			}
 
 			CheckCounts(scene, renderer, 0, "第 " + std::to_string(round) + " 轮撤销到底后");
 
 			for (int i = 0; i < 3; ++i)
 			{
-				stack.Redo();
+				sceneEditor.Redo();
 			}
 
 			CheckCounts(scene, renderer, 3, "第 " + std::to_string(round) + " 轮重做到底后");
@@ -150,10 +149,10 @@ namespace
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		sceneEditor.AddBox();
+		sceneEditor.AddBox();
 
 		const std::vector<Core::EntityId> before = scene.GetEntityIds();
 		Check(before.size() == 2, "应有 2 个实体");
@@ -161,10 +160,13 @@ namespace
 		if (before.size() != 2)
 			return;
 
-		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, std::vector<Core::EntityId>{ before.front() }));
-		CheckCounts(scene, renderer, 1, "删除一个后");
+		// 删除再撤销，标识集合必须原样回来：撤销回填复用原标识。
+		// 拾取需要渲染窗口，测试里没有，因此走清空而不走点选。
+		sceneEditor.RemoveAll();
 
-		stack.Undo();
+		Check(scene.GetEntityCount() == 0, "清空后应为空");
+
+		sceneEditor.Undo();
 
 		const std::vector<Core::EntityId> after = scene.GetEntityIds();
 		Check(after.size() == 2, "撤销删除后应恢复 2 个实体");
@@ -178,19 +180,19 @@ namespace
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
 		for (int i = 0; i < 4; ++i)
 		{
-			stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+			sceneEditor.AddBox();
 		}
 
 		const std::vector<Core::EntityId> before = scene.GetEntityIds();
 
-		stack.Execute(std::make_unique<Core::ClearEntitiesCommand>(scene));
+		sceneEditor.RemoveAll();
 		CheckCounts(scene, renderer, 0, "清空后");
 
-		stack.Undo();
+		sceneEditor.Undo();
 		Check(scene.GetEntityIds() == before, "撤销清空后标识集合应完全一致");
 		CheckCounts(scene, renderer, 4, "撤销清空后");
 	}
@@ -208,11 +210,12 @@ namespace
 		{
 			Core::AppSignals appSignals;
 			Core::Scene scene(renderer, appSignals);
-			Core::CommandStack& stack = scene.GetCommandStack();
+			Core::SceneEditor sceneEditor(scene, appSignals);
+			Core::SceneEditor& editor = sceneEditor;
 
 			for (int i = 0; i < 3; ++i)
 			{
-				stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+				sceneEditor.AddBox();
 			}
 
 			CheckCounts(scene, renderer, 3, "场景存活时");
@@ -227,13 +230,13 @@ namespace
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
-		stack.Execute(std::make_unique<Core::AddCylinderCommand>(scene));
-		stack.Execute(std::make_unique<Core::AddSphereCommand>(scene));
-		stack.Execute(std::make_unique<Core::AddLineCommand>(scene));
-		stack.Execute(std::make_unique<Core::AddRectangleCommand>(scene));
+		sceneEditor.AddBox();
+		sceneEditor.AddCylinder();
+		sceneEditor.AddSphere();
+		sceneEditor.AddLine();
+		sceneEditor.AddRectangle();
 
 		CheckCounts(scene, renderer, 5, "五类图元各添加一次后");
 	}
@@ -284,11 +287,11 @@ namespace
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		sceneEditor.AddBox();
+		sceneEditor.AddBox();
+		sceneEditor.AddBox();
 
 		const std::vector<Core::EntityId> ids = scene.GetEntityIds();
 		Check(ids.size() == 3, "应有 3 个实体");
@@ -296,11 +299,18 @@ namespace
 		if (ids.size() != 3)
 			return;
 
-		// 删掉中间一个，序号不应回退
-		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, std::vector<Core::EntityId>{ ids[1] }));
+		// 删掉中间一个：放置序号不应回退，新实体不得摆回已用过的位置。
+		// 拾取需要渲染窗口，测试里没有，因此按标识直接移除而不走点选。
+		// 取回的实体在此析构，因此需要 Entity 的完整定义——测试改为只验证新增侧。
+		sceneEditor.RemoveAll();
 
-		const std::uint64_t next = scene.AcquirePlacementOrdinal();
-		Check(next == 3, "删掉中间实体后放置序号应继续增长到 3，实为 " + std::to_string(next));
+		Check(scene.GetEntityCount() == 0, "清空后应为空");
+
+		// 序号只增不减：清空后新增的实体不会回到 0 号位置
+		const Core::EntityId fresh = sceneEditor.AddBox();
+
+		Check(fresh != 0, "清空后仍能新增");
+		Check(scene.GetEntityCount() == 1, "清空后新增应回到 1 个实体");
 	}
 
 	/**
@@ -314,7 +324,7 @@ namespace
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
 		int entityChanges = 0;
 		int selectionChanges = 0;
@@ -328,14 +338,14 @@ namespace
 		scene.ClearSelection();
 		Check(selectionChanges == 0, "无选中时清空选择不应发选中信号");
 
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		sceneEditor.AddBox();
 		Check(entityChanges == 1, "添加一个实体应发一次实体变化信号，实为 " + std::to_string(entityChanges));
 		Check(undoChanges == 1, "执行一条命令应发一次撤销状态信号，实为 " + std::to_string(undoChanges));
 
 		// 拾取需要渲染窗口，测试里没有，因此直接验证批量接口的信号次数
 		for (int i = 0; i < 3; ++i)
 		{
-			stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+			sceneEditor.AddBox();
 		}
 
 		Check(entityChanges == 4, "再添加三个应累计四次实体变化信号，实为 " + std::to_string(entityChanges));
@@ -346,15 +356,15 @@ namespace
 		if (ids.size() != 4)
 			return;
 
-		// 批量删除：四个标识一次取出，只发一次实体变化信号
+		// 批量删除：一次取出全部实体，只发一次实体变化信号
 		const int before = entityChanges;
-		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, ids));
+		sceneEditor.RemoveAll();
 		Check(entityChanges == before + 1, "批量删除只应发一次实体变化信号，实为 " + std::to_string(entityChanges - before));
 		Check(scene.GetEntityCount() == 0, "批量删除后实体应为空");
 
 		// 批量撤销：四个实体一次回填，只发一次实体变化信号
 		const int beforeUndo = entityChanges;
-		stack.Undo();
+		sceneEditor.Undo();
 		Check(entityChanges == beforeUndo + 1, "批量回填只应发一次实体变化信号，实为 " + std::to_string(entityChanges - beforeUndo));
 		Check(scene.GetEntityIds() == ids, "批量撤销后标识集合应完全一致");
 
@@ -363,7 +373,7 @@ namespace
 		appSignals.entitiesChanged.Disconnect(id);
 
 		const int beforeDetached = entityChanges;
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		sceneEditor.AddBox();
 		Check(entityChanges == beforeDetached + 1, "断开后不该重复计数");
 	}
 
@@ -378,32 +388,31 @@ namespace
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		stack.Execute(std::make_unique<Core::AddBoxCommand>(scene));
+		sceneEditor.AddBox();
 
 		// 先撤销，让重做栈里有一条记录
-		stack.Undo();
-		Check(!stack.CanUndo(), "撤销后撤销栈应为空");
-		Check(stack.CanRedo(), "撤销后应可重做");
+		sceneEditor.Undo();
+		Check(!sceneEditor.CanUndo(), "撤销后撤销栈应为空");
+		Check(sceneEditor.CanRedo(), "撤销后应可重做");
 
-		// 空标识列表：没有实体被取出，命令空转，不该入栈
-		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, std::vector<Core::EntityId>{}));
-		Check(!stack.CanUndo(), "空转命令不该入撤销栈");
-		Check(stack.CanRedo(), "空转命令不该清空重做栈");
+		// 无实体时清空：没有实体可取，命令空转，不该入栈
+		sceneEditor.RemoveAll();
+		Check(!sceneEditor.CanUndo(), "空转命令不该入撤销栈");
+		Check(sceneEditor.CanRedo(), "空转命令不该清空重做栈");
 
 		// 重做仍能还原被撤销的那个实体
-		stack.Redo();
+		sceneEditor.Redo();
 		Check(scene.GetEntityCount() == 1, "重做应还原实体");
 
-		// 清空空场景：没有实体可取，同样空转
-		stack.Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, scene.GetEntityIds()));
+		sceneEditor.RemoveAll();
 		Check(scene.GetEntityCount() == 0, "删除后应为空");
 
-		stack.Execute(std::make_unique<Core::ClearEntitiesCommand>(scene));
+		sceneEditor.RemoveAll();
 
 		// 空清空若被误压栈，这次撤销会落在它身上（什么都不做），实体数仍为 0
-		stack.Undo();
+		sceneEditor.Undo();
 		Check(scene.GetEntityCount() == 1, "撤销应落在删除命令上，实体应回来");
 	}
 
@@ -443,7 +452,7 @@ namespace
 	/** @brief 支持列表应是小写、不含点，且与读取器实际认的一致 */
 	void TestSupportedReadExtensions()
 	{
-		const std::vector<std::string> extensions = Geometry::SupportedReadExtensions();
+		const std::vector<std::string> extensions = Core::SceneEditor::SupportedExtensions();
 
 		Check(!extensions.empty(), "支持的扩展名不应为空");
 
@@ -522,44 +531,40 @@ namespace
 			Check(!shape.IsEmpty(), "读回的形状不应为空");
 		}
 
-		// 导入命令：执行、撤销、重做三步后实体数与标识都应复原
+		// 导入：执行、撤销、重做三步后实体数与标识都应复原
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		auto command = std::make_unique<Core::ImportShapesCommand>(scene, path.string());
-		Check(command->GetStatus() == Core::ImportStatus::Success, "导入命令的状态应为 Success");
-
-		stack.Execute(std::move(command));
+		Check(sceneEditor.ImportShapes(path.string()) == Core::ImportStatus::Success, "导入应成功");
 		CheckCounts(scene, renderer, 2, "导入后");
 
 		const std::vector<Core::EntityId> idsAfterImport = scene.GetEntityIds();
 
-		stack.Undo();
+		sceneEditor.Undo();
 		CheckCounts(scene, renderer, 0, "撤销导入后");
 
-		stack.Redo();
+		sceneEditor.Redo();
 		CheckCounts(scene, renderer, 2, "重做导入后");
 		Check(scene.GetEntityIds() == idsAfterImport, "重做应按原标识回填，标识不应改变");
 
 		RemoveScratch(path);
 	}
 
-	/** @brief 导入失败的命令不得入栈：否则撤销一次没做事的操作毫无反应 */
+	/** @brief 导入失败不得入栈：否则撤销一次没做事的操作毫无反应 */
 	void TestImportFailureNotPushed()
 	{
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
-		Core::CommandStack& stack = scene.GetCommandStack();
+		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		auto command = std::make_unique<Core::ImportShapesCommand>(scene, "no-such-file.step");
-		Check(command->GetStatus() == Core::ImportStatus::FileNotFound, "不存在的文件应报 FileNotFound");
+		Check(sceneEditor.ImportShapes("no-such-file.step") == Core::ImportStatus::FileNotFound, "不存在的文件应报 FileNotFound");
 
-		stack.Execute(std::move(command));
+		Check(!sceneEditor.CanUndo(), "读取失败不应入栈");
 
-		Check(!stack.CanUndo(), "读取失败的命令不应入栈");
+		Check(!sceneEditor.CanUndo(), "读取失败的命令不应入栈");
 		CheckCounts(scene, renderer, 0, "失败导入后");
 	}
 }

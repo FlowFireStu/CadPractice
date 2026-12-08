@@ -2,6 +2,7 @@
 
 #include "Core/AppSignals.h"
 #include "Core/Scene.h"
+#include "Core/SceneEditor.h"
 #include "Render/Renderer.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
@@ -15,6 +16,9 @@ public:
 	AppSignals appSignals;
 
 	Scene scene{ renderer, appSignals };
+
+	/** @brief 声明在 scene 之后：析构时编辑器先死，它持有的历史先于实体表销毁 */
+	SceneEditor sceneEditor{ scene, appSignals };
 };
 
 AppController::AppController()
@@ -29,9 +33,9 @@ const Render::Renderer& AppController::GetRenderer() const
 	return m_impl->renderer;
 }
 
-Scene& AppController::GetScene()
+SceneEditor& AppController::GetSceneEditor()
 {
-	return m_impl->scene;
+	return m_impl->sceneEditor;
 }
 
 AppSignals& AppController::GetSignals()

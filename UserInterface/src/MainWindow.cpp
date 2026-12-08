@@ -15,10 +15,8 @@
 #include <QStringList>
 
 #include "Core/AppController.h"
-#include "Core/CommandStack.h"
-#include "Core/Commands.h"
 #include "Core/EntityId.h"
-#include "Core/Scene.h"
+#include "Core/SceneEditor.h"
 #include "View/RenderView.h"
 #include "SignalBridge.h"
 #include "ui_MainWindow.h"
@@ -29,7 +27,7 @@ CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
 class MainWindow::Impl
 {
 public:
-	Impl(MainWindow* window, std::shared_ptr<Core::AppController> controller);
+	Impl(QMainWindow* window, std::shared_ptr<Core::AppController> controller);
 	~Impl();
 
 	void OnActionAddBoxTriggered();
@@ -55,7 +53,7 @@ public:
 	View::RenderView* view = nullptr;
 
 	/** @brief 所属窗口，供对话框与提示框指定父对象 */
-	QWidget* window = nullptr;
+	QMainWindow* window = nullptr;
 
 	std::shared_ptr<Core::AppController> controller;
 
@@ -63,7 +61,7 @@ public:
 	std::unique_ptr<SignalBridge> bridge;
 };
 
-MainWindow::Impl::Impl(MainWindow* window, std::shared_ptr<Core::AppController> controller)
+MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController> controller)
 	: ui(new Ui::MainWindowUi)
 	, window(window)
 	, controller(std::move(controller))
@@ -110,65 +108,52 @@ MainWindow::Impl::~Impl() = default;
 
 void MainWindow::Impl::OnActionAddBoxTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-	scene.GetCommandStack().Execute(std::make_unique<Core::AddBoxCommand>(scene));
+	controller->GetSceneEditor().AddBox();
 }
 
 void MainWindow::Impl::OnActionAddCylinderTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-	scene.GetCommandStack().Execute(std::make_unique<Core::AddCylinderCommand>(scene));
+	controller->GetSceneEditor().AddCylinder();
 }
 
 void MainWindow::Impl::OnActionAddSphereTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-	scene.GetCommandStack().Execute(std::make_unique<Core::AddSphereCommand>(scene));
+	controller->GetSceneEditor().AddSphere();
 }
 
 void MainWindow::Impl::OnActionAddLineTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-	scene.GetCommandStack().Execute(std::make_unique<Core::AddLineCommand>(scene));
+	controller->GetSceneEditor().AddLine();
 }
 
 void MainWindow::Impl::OnActionAddRectangleTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-	scene.GetCommandStack().Execute(std::make_unique<Core::AddRectangleCommand>(scene));
+	controller->GetSceneEditor().AddRectangle();
 }
 
 void MainWindow::Impl::OnActionClearAllTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-	scene.GetCommandStack().Execute(std::make_unique<Core::ClearEntitiesCommand>(scene));
+	controller->GetSceneEditor().RemoveAll();
 }
 
 void MainWindow::Impl::OnActionUndoTriggered()
 {
-	controller->GetScene().GetCommandStack().Undo();
+	controller->GetSceneEditor().Undo();
 }
 
 void MainWindow::Impl::OnActionRedoTriggered()
 {
-	controller->GetScene().GetCommandStack().Redo();
+	controller->GetSceneEditor().Redo();
 }
 
 void MainWindow::Impl::OnActionRemoveSelectedTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-	const std::vector<Core::EntityId> ids = scene.GetSelectedEntityIds();
-
-	if (ids.empty())
-		return;
-
-	// 一条命令删一批：信号只发一次，撤销只回退一步
-	scene.GetCommandStack().Execute(std::make_unique<Core::RemoveEntitiesCommand>(scene, ids));
+	controller->GetSceneEditor().RemoveSelected();
 }
 
 void MainWindow::Impl::CancelCurrentOperation()
 {
-	controller->GetScene().ClearSelection();
+	controller->GetSceneEditor().CancelSelection();
 }
 
 namespace
@@ -207,35 +192,28 @@ namespace
 
 void MainWindow::Impl::OnActionOpenFileTriggered()
 {
-	Core::Scene& scene = controller->GetScene();
-
-	const QString filter = BuildFileFilter(Core::ImportShapesCommand::SupportedExtensions());
+	const QString filter = BuildFileFilter(Core::SceneEditor::SupportedExtensions());
 	const QString path = QFileDialog::getOpenFileName(window, QStringLiteral("打开几何文件"), QString(), filter);
 
 	if (path.isEmpty())
 		return;
 
-	// 读取发生在命令构造里，失败原因随命令对象返回；成功才交给命令栈入历史
-	auto command = std::make_unique<Core::ImportShapesCommand>(scene, path.toStdString());
+	const Core::ImportStatus status = controller->GetSceneEditor().ImportShapes(path.toStdString());
 
-	if (command->GetStatus() != Core::ImportStatus::Success)
+	if (status != Core::ImportStatus::Success)
 	{
-		QMessageBox::warning(window, QStringLiteral("导入失败"), DescribeImportFailure(command->GetStatus()));
-
-		return;
+		QMessageBox::warning(window, QStringLiteral("导入失败"), DescribeImportFailure(status));
 	}
-
-	scene.GetCommandStack().Execute(std::move(command));
 }
 
 void MainWindow::Impl::OnViewLeftButtonPressed(double displayX, double displayY)
 {
-	controller->GetScene().SelectAt(displayX, displayY);
+	controller->GetSceneEditor().SelectAt(displayX, displayY);
 }
 
 void MainWindow::Impl::OnSelectionChanged()
 {
-	const std::vector<Core::EntitySummary> selected = controller->GetScene().GetSelectedEntities();
+	const std::vector<Core::EntitySummary> selected = controller->GetSceneEditor().GetSelectedEntities();
 
 	ui->actionRemoveSelected->setEnabled(!selected.empty());
 
@@ -259,19 +237,19 @@ void MainWindow::Impl::OnSelectionChanged()
 
 void MainWindow::Impl::OnEntitiesChanged()
 {
-	Core::Scene& scene = controller->GetScene();
-	bool enabled = scene.GetEntityCount() > 0;
-	ui->actionClearAll->setEnabled(enabled);
-	scene.FitView();
+	Core::SceneEditor& editor = controller->GetSceneEditor();
+
+	ui->actionClearAll->setEnabled(editor.GetEntityCount() > 0);
+	editor.FitView();
 	view->Render();
 }
 
 void MainWindow::Impl::OnUndoStateChanged()
 {
-	const Core::CommandStack& stack = controller->GetScene().GetCommandStack();
+	const Core::SceneEditor& editor = controller->GetSceneEditor();
 
-	ui->actionUndo->setEnabled(stack.CanUndo());
-	ui->actionRedo->setEnabled(stack.CanRedo());
+	ui->actionUndo->setEnabled(editor.CanUndo());
+	ui->actionRedo->setEnabled(editor.CanRedo());
 }
 
 MainWindow::MainWindow(QWidget* parent)

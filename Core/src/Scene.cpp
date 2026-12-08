@@ -10,7 +10,6 @@
 #include "Entity.h"
 #include "Geometry/Shape.h"
 #include "Render/Renderer.h"
-
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 namespace
@@ -90,18 +89,11 @@ public:
 	std::map<EntityId, EntityRecord> records;
 
 	EntityId nextId = 1;
-
-	/** @brief 只增不减，删除实体后不回退 */
-	std::uint64_t nextPlacementOrdinal = 0;
-
-	/** @brief 声明在 records 之后，因此析构时命令先于实体表销毁 */
-	CommandStack commandStack;
 };
 
 Scene::Impl::Impl(Render::Renderer& renderer, AppSignals& appSignals)
 	: renderer(renderer)
 	, appSignals(appSignals)
-	, commandStack(appSignals)
 {
 }
 
@@ -182,11 +174,6 @@ Scene::~Scene()
 			m_impl->renderer.RemoveObject(*record.second.handle);
 		}
 	}
-}
-
-CommandStack& Scene::GetCommandStack()
-{
-	return m_impl->commandStack;
 }
 
 EntityId Scene::AddShape(const Geometry::Shape& shape)
@@ -409,11 +396,6 @@ std::vector<EntitySummary> Scene::GetSelectedEntities() const
 	}
 
 	return summaries;
-}
-
-std::uint64_t Scene::AcquirePlacementOrdinal()
-{
-	return m_impl->nextPlacementOrdinal++;
 }
 
 void Scene::FitView()
