@@ -163,11 +163,11 @@ namespace
 		switch (status)
 		{
 		case Core::ImportStatus::FileNotFound:
-			return QStringLiteral("文件不存在或无法读取。");
+			return MainWindow::tr("文件不存在或无法读取。");
 		case Core::ImportStatus::UnsupportedFormat:
-			return QStringLiteral("不支持该文件格式，目前只支持 STEP 与 IGES。");
+			return MainWindow::tr("不支持该文件格式，目前只支持 STEP 与 IGES。");
 		case Core::ImportStatus::ParseFailed:
-			return QStringLiteral("文件解析失败，可能已损坏或版本不受支持。");
+			return MainWindow::tr("文件解析失败，可能已损坏或版本不受支持。");
 		case Core::ImportStatus::Success:
 			break;
 		}
@@ -180,9 +180,9 @@ void MainWindow::Impl::OnActionOpenFileTriggered()
 {
 	const QString path = QFileDialog::getOpenFileName(
 		window,
-		QStringLiteral("打开几何文件"),
+		MainWindow::tr("打开几何文件"),
 		QString(),
-		QStringLiteral("STEP (*.step *.stp);;IGES (*.iges *.igs)"));
+		MainWindow::tr("STEP (*.step *.stp);;IGES (*.iges *.igs)"));
 
 	if (path.isEmpty())
 		return;
@@ -191,7 +191,7 @@ void MainWindow::Impl::OnActionOpenFileTriggered()
 
 	if (status != Core::ImportStatus::Success)
 	{
-		QMessageBox::warning(window, QStringLiteral("导入失败"), DescribeImportFailure(status));
+		QMessageBox::warning(window, MainWindow::tr("导入失败"), DescribeImportFailure(status));
 	}
 }
 
@@ -212,13 +212,13 @@ void MainWindow::Impl::OnSelectionChanged()
 	}
 	else if (selected.size() == 1)
 	{
-		ui->statusBar->showMessage(QStringLiteral("已选中：%1（标识 %2）")
+		ui->statusBar->showMessage(MainWindow::tr("已选中：%1（标识 %2）")
 			.arg(QString::fromStdString(selected.front().typeName))
 			.arg(selected.front().id));
 	}
 	else
 	{
-		ui->statusBar->showMessage(QStringLiteral("已选中 %1 个实体").arg(selected.size()));
+		ui->statusBar->showMessage(MainWindow::tr("已选中 %1 个实体").arg(selected.size()));
 	}
 
 	view->Render();

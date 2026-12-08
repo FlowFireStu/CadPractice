@@ -107,6 +107,25 @@ view = new View::RenderView(controller->GetRenderer(), ui->centralWidget);
 
 渲染控件被放进一个嵌套的布局容器，为将来在渲染区上方加工具栏留出位置。
 
+### 界面文本一律可翻译
+
+本模块所有面向用户的文本都走 `tr()`，为将来翻译留接口。当前没有翻译文件，运行时行为与直接写字面量相同。
+
+| 来源 | 写法 | 上下文 |
+|---|---|---|
+| `.ui` 文件 | 界面编译器自动包 `translate`，**不必手改** | `MainWindowUi` |
+| `.cpp` 的界面文本 | `MainWindow::tr("...")` | `MainWindow` |
+
+**为什么不用 `QObject::tr()`**：`tr()` 由 `Q_OBJECT` 宏展开，绑定各自类的 `staticMetaObject`。`QObject` 本身没有可直接调用的 `tr()`，即便能调，上下文也会退化成 `QObject`，失去区分度。
+
+**为什么必须写 `MainWindow::` 前缀**：`Impl` 是嵌套类，裸写 `tr("...")` 也能编译——C++ 作用域查找会向外层延伸，解析到 `MainWindow::tr`。但 `lupdate` 是静态解析，看到裸 `tr(` 就归入当前所在的类，即 `MainWindow::Impl`。于是**提取上下文与运行时上下文分裂**：条目被记在 `MainWindow::Impl` 下，运行时却查 `MainWindow`，译文静默不生效。
+
+`Impl` 没有 `Q_OBJECT`，moc 不处理它，所以它没有自己的 `staticMetaObject`，`tr` 必然绑定外层。写全前缀让两者一致。
+
+**为什么 `Impl` 里也能调**：`tr()` 是 public 静态函数，`MainWindow::tr(...)` 在任何位置都可用，不需要 `Impl` 是 `QObject`。
+
+**已知限制**：`lupdate` 静态解析看不到命名空间宏的展开，会对 `MainWindow::tr` 报 `Qualifying with unknown namespace/class`。条目仍被正确提取并归入 `<name>MainWindow</name>`，警告可忽略——不要为了消除它改动命名空间宏。
+
 ## 改动注意
 
 改了 `.ui` 文件只需重新编译，界面代码会自动重新生成，不需要手动跑代码生成工具。
