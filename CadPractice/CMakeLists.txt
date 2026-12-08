@@ -25,8 +25,10 @@ add_custom_command(TARGET CadPractice POST_BUILD
 
 # 生成测试用的几何样例到 samples/ 子目录，供人工验收「文件 → 打开…」。
 # 生成器是独立目标，失败不应阻断主程序构建。
+# 必须先建目录：生成器只写文件，不会创建目录，目录不存在时所有写入都会静默失败。
 if (TARGET MakeSamples)
 	add_custom_command(TARGET CadPractice POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:CadPractice>/samples"
 		COMMAND MakeSamples "$<TARGET_FILE_DIR:CadPractice>/samples"
 		COMMENT "生成几何样例文件"
 	)
