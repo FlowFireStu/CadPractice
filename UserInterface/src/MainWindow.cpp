@@ -7,9 +7,12 @@
 
 #include <QAction>
 #include <QEvent>
+#include <QFileDialog>
 #include <QKeyEvent>
+#include <QMessageBox>
 #include <QStatusBar>
 #include <QString>
+#include <QStringList>
 
 #include "Core/AppController.h"
 #include "Core/CommandStack.h"
@@ -38,6 +41,7 @@ public:
 	void OnActionUndoTriggered();
 	void OnActionRedoTriggered();
 	void OnActionRemoveSelectedTriggered();
+	void OnActionOpenFileTriggered();
 
 	/** @brief 取消当前操作，目前只有取消选中 */
 	void CancelCurrentOperation();
@@ -50,6 +54,9 @@ public:
 	std::unique_ptr<Ui::MainWindowUi> ui;
 	View::RenderView* view = nullptr;
 
+	/** @brief 所属窗口，供对话框与提示框指定父对象 */
+	QWidget* window = nullptr;
+
 	std::shared_ptr<Core::AppController> controller;
 
 	/** @brief 声明在 controller 之后：析构时先于 controller 断开信号 */
@@ -58,6 +65,7 @@ public:
 
 MainWindow::Impl::Impl(MainWindow* window, std::shared_ptr<Core::AppController> controller)
 	: ui(new Ui::MainWindowUi)
+	, window(window)
 	, controller(std::move(controller))
 {
 	ui->setupUi(window);
@@ -83,6 +91,7 @@ MainWindow::Impl::Impl(MainWindow* window, std::shared_ptr<Core::AppController> 
 	connect(ui->actionUndo, &QAction::triggered, window, [this] { OnActionUndoTriggered(); });
 	connect(ui->actionRedo, &QAction::triggered, window, [this] { OnActionRedoTriggered(); });
 	connect(ui->actionRemoveSelected, &QAction::triggered, window, [this] { OnActionRemoveSelectedTriggered(); });
+	connect(ui->actionOpenFile, &QAction::triggered, window, [this] { OnActionOpenFileTriggered(); });
 	connect(ui->actionCancelSelection, &QAction::triggered, window, [this] { CancelCurrentOperation(); });
 	connect(view, &View::RenderView::leftButtonPressed, window, [this](double displayX, double displayY) { OnViewLeftButtonPressed(displayX, displayY); });
 
@@ -160,6 +169,63 @@ void MainWindow::Impl::OnActionRemoveSelectedTriggered()
 void MainWindow::Impl::CancelCurrentOperation()
 {
 	controller->GetScene().ClearSelection();
+}
+
+namespace
+{
+	/** @brief 按能力列表拼出文件对话框的过滤器，格式名不在此处写死 */
+	QString BuildFileFilter(const std::vector<std::string>& extensions)
+	{
+		QStringList patterns;
+
+		for (const std::string& extension : extensions)
+		{
+			patterns.append(QStringLiteral("*.") + QString::fromStdString(extension));
+		}
+
+		return QStringLiteral("几何文件 (%1);;全部文件 (*)").arg(patterns.join(QLatin1Char(' ')));
+	}
+
+	/** @brief 把导入状态转成用户能看懂的原因 */
+	QString DescribeImportFailure(Core::ImportStatus status)
+	{
+		switch (status)
+		{
+		case Core::ImportStatus::FileNotFound:
+			return QStringLiteral("文件不存在或无法读取。");
+		case Core::ImportStatus::UnsupportedFormat:
+			return QStringLiteral("不支持该文件格式，目前只支持 STEP 与 IGES。");
+		case Core::ImportStatus::ParseFailed:
+			return QStringLiteral("文件解析失败，可能已损坏或版本不受支持。");
+		case Core::ImportStatus::Success:
+			break;
+		}
+
+		return QString();
+	}
+}
+
+void MainWindow::Impl::OnActionOpenFileTriggered()
+{
+	Core::Scene& scene = controller->GetScene();
+
+	const QString filter = BuildFileFilter(Core::ImportShapesCommand::SupportedExtensions());
+	const QString path = QFileDialog::getOpenFileName(window, QStringLiteral("打开几何文件"), QString(), filter);
+
+	if (path.isEmpty())
+		return;
+
+	// 读取发生在命令构造里，失败原因随命令对象返回；成功才交给命令栈入历史
+	auto command = std::make_unique<Core::ImportShapesCommand>(scene, path.toStdString());
+
+	if (command->GetStatus() != Core::ImportStatus::Success)
+	{
+		QMessageBox::warning(window, QStringLiteral("导入失败"), DescribeImportFailure(command->GetStatus()));
+
+		return;
+	}
+
+	scene.GetCommandStack().Execute(std::move(command));
 }
 
 void MainWindow::Impl::OnViewLeftButtonPressed(double displayX, double displayY)

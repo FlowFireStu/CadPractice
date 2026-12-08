@@ -11,6 +11,7 @@
 #include "Geometry/Point.h"
 #include "Geometry/PrimitiveFactory.h"
 #include "Geometry/Shape.h"
+#include "Geometry/ShapeReader.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
@@ -217,6 +218,82 @@ void ClearEntitiesCommand::Undo()
 void ClearEntitiesCommand::Redo()
 {
 	Execute();
+}
+
+namespace
+{
+	/** @brief 把几何模块的读取状态映射为本模块的导入状态 */
+	ImportStatus ToImportStatus(Geometry::ReadStatus status)
+	{
+		switch (status)
+		{
+		case Geometry::ReadStatus::Success:
+			return ImportStatus::Success;
+		case Geometry::ReadStatus::FileNotFound:
+			return ImportStatus::FileNotFound;
+		case Geometry::ReadStatus::UnsupportedFormat:
+			return ImportStatus::UnsupportedFormat;
+		case Geometry::ReadStatus::ParseFailed:
+			return ImportStatus::ParseFailed;
+		}
+
+		return ImportStatus::ParseFailed;
+	}
+}
+
+ImportShapesCommand::ImportShapesCommand(Scene& scene, const std::string& path)
+	: m_scene(scene)
+{
+	Geometry::ReadResult result = Geometry::ReadShapeFile(path);
+
+	m_status = ToImportStatus(result.status);
+	m_shapes = std::move(result.shapes);
+}
+
+ImportShapesCommand::~ImportShapesCommand() = default;
+
+std::vector<std::string> ImportShapesCommand::SupportedExtensions()
+{
+	return Geometry::SupportedReadExtensions();
+}
+
+ImportStatus ImportShapesCommand::GetStatus() const
+{
+	return m_status;
+}
+
+bool ImportShapesCommand::Execute()
+{
+	// 读取失败的命令即使被误交进来也不得入栈：它没有任何可撤销的内容
+	if (m_status != ImportStatus::Success || m_shapes.empty())
+		return false;
+
+	// 已经取走过实体时不再重复加：那会留下两批无人记录的实体
+	if (!m_entities.empty() || !m_ids.empty())
+		return false;
+
+	m_ids = m_scene.AddShapes(m_shapes);
+
+	return !m_ids.empty();
+}
+
+void ImportShapesCommand::Undo()
+{
+	if (m_ids.empty())
+		return;
+
+	// 收回的实体自己持有，重做时按原标识放回：标识不因撤销重做而改变。
+	// m_ids 保留，它是重做要用的原标识。
+	m_entities = m_scene.TakeEntities(m_ids);
+}
+
+void ImportShapesCommand::Redo()
+{
+	if (m_entities.empty())
+		return;
+
+	m_scene.ReplaceEntities(std::move(m_entities));
+	m_entities.clear();
 }
 
 CADPRACTICE_CORE_NAMESPACE_END

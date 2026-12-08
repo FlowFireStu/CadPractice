@@ -82,7 +82,6 @@
 ## 加新图元
 
 在 `PrimitiveFactory.h` / `.cpp` 里加一对声明与实现（自由函数，无状态，不需要类），内部调用引擎的构造接口。现有的五个函数就是范例。
-
 **先判断参数是否可用，再调引擎。** 引擎对零尺寸、重合端点、平行轴一律抛异常，而本项目不用异常做常规分支。工厂函数用 `Precision::Confusion()` 与 `Placement::IsValid()` 判定，退化时返回**空形状**（`IsEmpty()` 为 true）。
 
 **朝向自由度必须体现在参数里。** 如果新图元有朝向可言，就接受 `Placement`；如果各向同性（球、点），就不要加。不要为了接口整齐而给对称图元加无效参数。
@@ -90,6 +89,22 @@
 若新图元所需的引擎模块不在当前链接范围内，需要在构建脚本里补上该模块**及其依赖闭包**——引擎的组件式查找不会自动拉入被依赖的组件。
 
 当前链接了两个工具包：`TKPrim`（基本体构造 `BRepPrimAPI_*`）与 `TKTopAlgo`（拓扑构造器 `BRepBuilderAPI_MakeEdge/MakeFace/MakePolygon`）。
+
+## 从文件读入
+
+`ShapeReader.h` 提供两个入口：`ReadShapeFile(path)` 与 `SupportedReadExtensions()`。
+
+**扩展名分派留在本模块内部。** 若只提供 `ReadStep` / `ReadIges` 而由上层写分派表，"支持哪些格式"就分裂成两处：新增格式时上层不改就永远调不到。`SupportedReadExtensions()` 让格式列表只有一个出处，上层用它拼对话框过滤器，界面与实际能力不会漂移。
+
+**判定顺序是存在性 → 扩展名 → 解析。** 前两关不过时不启动引擎解析，否则报"文件不存在"要白读一遍文件。
+
+**一个文件可产生多个形状。** 读入后按顶层根逐个取出（引擎的 `Shape(num)` 从 1 开始编号），各自成为一个 `Shape`。不展开的话整个文件只是一个复合体，实体表里也只有一条。
+
+**失败用 `ReadStatus` 报告**，分 `FileNotFound` / `UnsupportedFormat` / `ParseFailed` 三种。`IsEmpty()` 只能回答"没读出来"，分不清原因。
+
+**`ReadWith` 里的 `try/catch` 是全项目唯一的例外**：引擎对损坏文件会抛 `Standard_Failure`，不拦就是进程终止。转成状态码后对外仍不暴露异常。
+
+**构建注意**：本模块因此需要 `DataExchange` 组件，链接 `TKDESTEP` / `TKDEIGES` / `TKXSBase`。OCCT 8.0 的库名与旧版不同（没有 `TKSTEP` / `TKIGES`），且组件按书写顺序 include，`Visualization` 与 `ApplicationFramework` 必须写在 `DataExchange` 之前。踩坑记录见 `docs/dev/决策记录.md` §15.6。
 
 ## 已知边界
 

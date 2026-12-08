@@ -18,10 +18,23 @@ add_executable(SceneInvariants
 	SceneInvariants.cpp
 )
 
+# 写读闭环测试用引擎的 STEP 写入器造素材，因此测试本身也要能看见引擎头文件。
+# 这不削弱分层：tests 不在分层的模块序列里，且它直接链接各模块、不经聚合目标。
+find_package(OpenCASCADE REQUIRED COMPONENTS
+	FoundationClasses
+	ModelingData
+	ModelingAlgorithms
+	Visualization
+	ApplicationFramework
+	DataExchange
+)
+
 target_link_libraries(SceneInvariants PRIVATE
 	Core
 	Geometry
 	Render
+	TKDESTEP
+	TKXSBase
 )
 
 # 自行收集运行时依赖，不依赖 CadPractice 的 POST_BUILD 部署。

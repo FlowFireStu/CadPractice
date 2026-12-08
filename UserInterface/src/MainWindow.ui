@@ -29,6 +29,12 @@
      <height>22</height>
     </rect>
    </property>
+   <widget class="QMenu" name="menuFile">
+    <property name="title">
+     <string>文件</string>
+    </property>
+    <addaction name="actionOpenFile"/>
+   </widget>
    <widget class="QMenu" name="menuGeometry">
     <property name="title">
      <string>几何</string>
@@ -51,10 +57,19 @@
     <addaction name="actionCancelSelection"/>
     <addaction name="actionRemoveSelected"/>
    </widget>
+   <addaction name="menuFile"/>
    <addaction name="menuGeometry"/>
    <addaction name="menuEdit"/>
   </widget>
   <widget class="QStatusBar" name="statusBar"/>
+  <action name="actionOpenFile">
+   <property name="text">
+    <string>打开…</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+O</string>
+   </property>
+  </action>
   <action name="actionAddBox">
    <property name="text">
     <string>添加长方体</string>

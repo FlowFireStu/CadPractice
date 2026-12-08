@@ -139,6 +139,7 @@ class Entity
 | `CommandStack` | 公共头 | 只认识 `Command`，按顺序保存 |
 | `AddPrimitiveCommand` | 公共头 | 新增图元的骨架，派生类只实现 `BuildShape` |
 | `AddBoxCommand` 等五个 | 公共头 | 各实现一种图元的 `BuildShape` |
+| `ImportShapesCommand` | 公共头 | 认识几何模块的读取器，**构造时**读文件 |
 | `RemoveEntitiesCommand` / `ClearEntitiesCommand` | 公共头 | 认识 `Scene`，实现移除操作 |
 | `Entity` | **内部头** | 只认识几何与自己的显隐状态，不认识渲染器与标识 |
 
@@ -186,6 +187,16 @@ Geometry::Placement PlacementAt(const Geometry::Point& anchor)
 ### 放置序号必须由场景铸造
 
 `Scene::AcquirePlacementOrdinal()` 铸造单调递增、永不复用的序号，供推算摆放位置，不参与身份判断。
+
+### 文件导入：读取在构造时完成
+
+`ImportShapesCommand` 在**构造函数里**读文件，失败状态存成员、经 `GetStatus()` 查询；`Execute` 只用已读入的形状，不再访问磁盘。
+
+**为什么不在 `Execute` 里读**：命令栈会销毁执行失败的命令，而 `Execute` 只返回 bool，失败原因没有存放位置。读取放在构造里，失败的命令对象仍然存活，原因可以交出去。附带好处是重做不碰磁盘——文件被删改都不影响重做。
+
+**为什么不继承 `AddPrimitiveCommand`**：那个基类的核心是按放置序号推算锚点，读入的形状自带绝对坐标，没有锚点可言。两者共用的是 `Scene::AddShapes`。
+
+**`ImportStatus` 在本模块重新定义**，不转发 `Geometry::ReadStatus`：几何模块的头文件是 `Core` 的私有依赖，转发会让窗口层的公共头被迫依赖几何模块。
 
 ### 公共头里为什么出现 `Geometry::Shape`
 

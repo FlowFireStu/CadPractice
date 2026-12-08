@@ -9,14 +9,22 @@
  * 构造与工作。这是将来离屏渲染 / 无头导出的前提。
  *********************************************************************/
 
+#include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
+
+#include <IFSelect_ReturnStatus.hxx>
+#include <STEPControl_Writer.hxx>
 
 #include "Core/AppSignals.h"
 #include "Core/Command.h"
@@ -29,11 +37,36 @@
 #include "Geometry/Point.h"
 #include "Geometry/PrimitiveFactory.h"
 #include "Geometry/Shape.h"
+#include "Geometry/ShapeReader.h"
+#include "Geometry/detail/OcctShapeAccess.h"
 #include "Render/Renderer.h"
 
 namespace
 {
 	int Failures = 0;
+
+	/**
+	 * @brief 测试用的临时目录，取当前工作目录下的子目录
+	 *
+	 * 不用 std::filesystem::temp_directory_path：某些受限执行环境里子进程
+	 * 无法写入用户临时目录，而 ofstream 失败不会抛异常，会让失败原因指向错误的方向。
+	 */
+	std::filesystem::path ScratchPath(const std::string& name)
+	{
+		const std::filesystem::path directory = std::filesystem::current_path() / "test-scratch";
+
+		std::error_code ignored;
+		std::filesystem::create_directories(directory, ignored);
+
+		return directory / name;
+	}
+
+	/** @brief 删除测试产生的临时文件，目录留待下次复用 */
+	void RemoveScratch(const std::filesystem::path& path)
+	{
+		std::error_code ignored;
+		std::filesystem::remove(path, ignored);
+	}
 
 	void Check(bool condition, const std::string& what)
 	{
@@ -406,6 +439,129 @@ namespace
 		Check(entityChanges == beforeEmpty, "空入参不应发实体变化信号");
 		CheckCounts(scene, renderer, 4, "空入参后");
 	}
+
+	/** @brief 支持列表应是小写、不含点，且与读取器实际认的一致 */
+	void TestSupportedReadExtensions()
+	{
+		const std::vector<std::string> extensions = Geometry::SupportedReadExtensions();
+
+		Check(!extensions.empty(), "支持的扩展名不应为空");
+
+		for (const std::string& extension : extensions)
+		{
+			Check(!extension.empty() && extension.front() != '.', "扩展名不应含点：" + extension);
+			Check(std::none_of(extension.begin(), extension.end(), [](unsigned char c) { return std::isupper(c) != 0; }), "扩展名应为小写：" + extension);
+		}
+	}
+
+	/** @brief 文件不存在：报 FileNotFound，且不因扩展名判定被误报为格式问题 */
+	void TestReadMissingFile()
+	{
+		const Geometry::ReadResult result = Geometry::ReadShapeFile("no-such-file.step");
+
+		Check(result.status == Geometry::ReadStatus::FileNotFound, "不存在的文件应报 FileNotFound");
+		Check(result.shapes.empty(), "失败时不应有形状");
+	}
+
+	/** @brief 扩展名不认识：报 UnsupportedFormat，不启动解析 */
+	void TestReadUnsupportedExtension()
+	{
+		const std::filesystem::path path = ScratchPath("unsupported.txt");
+
+		{
+			std::ofstream file(path);
+			file << "not a cad file\n";
+		}
+
+		const Geometry::ReadResult result = Geometry::ReadShapeFile(path.string());
+
+		Check(result.status == Geometry::ReadStatus::UnsupportedFormat, "未知扩展名应报 UnsupportedFormat");
+
+		RemoveScratch(path);
+	}
+
+	/** @brief 损坏文件：报 ParseFailed 而不是崩溃，这是全项目唯一捕获引擎异常处 */
+	void TestReadCorruptFile()
+	{
+		const std::filesystem::path path = ScratchPath("corrupt.step");
+
+		{
+			std::ofstream file(path);
+			file << "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1 = BOGUS_ENTITY(1,2,3);\nENDSEC;\nEND-ISO-10303-21;\n";
+		}
+
+		const Geometry::ReadResult result = Geometry::ReadShapeFile(path.string());
+
+		Check(result.status == Geometry::ReadStatus::ParseFailed, "损坏文件应报 ParseFailed");
+		Check(result.shapes.empty(), "损坏文件不应产出形状");
+
+		RemoveScratch(path);
+	}
+
+	/** @brief 写读闭环：写出两个形状再读回，验证多形状逐个返回与导入可撤销 */
+	void TestStepWriteThenRead()
+	{
+		const std::filesystem::path path = ScratchPath("roundtrip.step");
+
+		// 用引擎写出一个含两个形状的 STEP 文件，避免依赖仓库外的样例素材
+		{
+			STEPControl_Writer writer;
+
+			Check(writer.Transfer(Geometry::ShapeAccess::GetOcctShape(Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0)), STEPControl_AsIs) == IFSelect_RetDone, "写出长方体应成功");
+			Check(writer.Transfer(Geometry::ShapeAccess::GetOcctShape(Geometry::MakeSphere(Geometry::Point{ 50.0, 0.0, 0.0 }, 5.0)), STEPControl_AsIs) == IFSelect_RetDone, "写出球应成功");
+			Check(writer.Write(path.string().c_str()) == IFSelect_RetDone, "写出文件应成功");
+		}
+
+		const Geometry::ReadResult result = Geometry::ReadShapeFile(path.string());
+
+		Check(result.status == Geometry::ReadStatus::Success, "读回写出的文件应成功");
+		Check(result.shapes.size() == 2, "应读回两个形状，实为 " + std::to_string(result.shapes.size()));
+
+		for (const Geometry::Shape& shape : result.shapes)
+		{
+			Check(!shape.IsEmpty(), "读回的形状不应为空");
+		}
+
+		// 导入命令：执行、撤销、重做三步后实体数与标识都应复原
+		Render::Renderer renderer;
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		auto command = std::make_unique<Core::ImportShapesCommand>(scene, path.string());
+		Check(command->GetStatus() == Core::ImportStatus::Success, "导入命令的状态应为 Success");
+
+		stack.Execute(std::move(command));
+		CheckCounts(scene, renderer, 2, "导入后");
+
+		const std::vector<Core::EntityId> idsAfterImport = scene.GetEntityIds();
+
+		stack.Undo();
+		CheckCounts(scene, renderer, 0, "撤销导入后");
+
+		stack.Redo();
+		CheckCounts(scene, renderer, 2, "重做导入后");
+		Check(scene.GetEntityIds() == idsAfterImport, "重做应按原标识回填，标识不应改变");
+
+		RemoveScratch(path);
+	}
+
+	/** @brief 导入失败的命令不得入栈：否则撤销一次没做事的操作毫无反应 */
+	void TestImportFailureNotPushed()
+	{
+		Render::Renderer renderer;
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
+		Core::CommandStack& stack = scene.GetCommandStack();
+
+		auto command = std::make_unique<Core::ImportShapesCommand>(scene, "no-such-file.step");
+		Check(command->GetStatus() == Core::ImportStatus::FileNotFound, "不存在的文件应报 FileNotFound");
+
+		stack.Execute(std::move(command));
+
+		Check(!stack.CanUndo(), "读取失败的命令不应入栈");
+		CheckCounts(scene, renderer, 0, "失败导入后");
+	}
 }
 
 int main()
@@ -422,6 +578,12 @@ int main()
 	TestSignalsFireOnRealChangesOnly();
 	TestAddShapesBatch();
 	TestNoOpCommandNotPushed();
+	TestSupportedReadExtensions();
+	TestReadMissingFile();
+	TestReadUnsupportedExtension();
+	TestReadCorruptFile();
+	TestStepWriteThenRead();
+	TestImportFailureNotPushed();
 
 	if (Failures != 0)
 	{

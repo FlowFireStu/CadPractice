@@ -1,10 +1,17 @@
-# 几何只用到 OCCT 的 ModelingAlgorithms 模块：基本体构造（BRepPrimAPI_*，TKPrim）
-# 与拓扑构造器（BRepBuilderAPI_MakeEdge/MakeFace/MakePolygon，TKTopAlgo）。
-# OCCT 的组件不会自动拉入被依赖的组件，必须显式列出依赖闭包。
+# 几何用到 OCCT 的 ModelingAlgorithms（基本体构造 BRepPrimAPI_*，TKPrim；
+# 拓扑构造器 BRepBuilderAPI_MakeEdge/MakeFace/MakePolygon，TKTopAlgo）
+# 与 DataExchange（STEP / IGES 读取器）。
+# OCCT 的组件不会自动拉入被依赖的组件，必须显式列出依赖闭包：
+# DataExchange 的 TKDESTEP / TKDEIGES 在链接接口里引用了 ApplicationFramework
+# 与 Visualization 的 target。组件按书写顺序 include，被依赖的必须先出现，
+# 否则后者的 Targets 文件找不到它引用的 target，configure 报 imported targets missing。
 find_package(OpenCASCADE REQUIRED COMPONENTS
 	FoundationClasses
 	ModelingData
 	ModelingAlgorithms
+	Visualization
+	ApplicationFramework
+	DataExchange
 )
 
 add_library(Geometry SHARED
@@ -14,12 +21,14 @@ add_library(Geometry SHARED
 	include/Geometry/Point.h
 	include/Geometry/PrimitiveFactory.h
 	include/Geometry/Shape.h
+	include/Geometry/ShapeReader.h
 	include/Geometry/Vector.h
 	include/Geometry/detail/OcctShapeAccess.h
 	src/Direction.cpp
 	src/Placement.cpp
 	src/PrimitiveFactory.cpp
 	src/Shape.cpp
+	src/ShapeReader.cpp
 	src/Vector.cpp
 )
 
@@ -28,6 +37,9 @@ target_compile_definitions(Geometry PRIVATE CADPRACTICE_GEOMETRY_BUILD)
 target_link_libraries(Geometry PRIVATE
 	TKPrim
 	TKTopAlgo
+	TKDESTEP
+	TKDEIGES
+	TKXSBase
 )
 
 # 向运行时聚合目标登记本模块及其第三方库，供 EXE 收集 DLL
@@ -35,4 +47,7 @@ target_link_libraries(CadPracticeRuntime INTERFACE
 	Geometry
 	TKPrim
 	TKTopAlgo
+	TKDESTEP
+	TKDEIGES
+	TKXSBase
 )

@@ -11,6 +11,7 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 /**
  * @brief 可执行、可撤销的操作
  *
+ * 一个命令是一次可撤销的状态变更单元，不是用户下达的指令。
  * 接口不认识任何业务对象：命令自己持有它需要操作的东西。
  */
 class CADPRACTICE_CORE_API Command
