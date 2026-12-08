@@ -124,11 +124,6 @@ public:
 	/** @brief 取当前选中实体的摘要，未选中为空 */
 	std::vector<EntitySummary> GetSelectedEntities() const;
 
-	// ---- 能力查询 ----
-
-	/** @brief 取支持读入的扩展名，供文件对话框拼过滤器 */
-	static std::vector<std::string> SupportedExtensions();
-
 private:
 	class Impl;
 	std::unique_ptr<Impl> m_impl;

@@ -1,6 +1,5 @@
 #include "Geometry/ShapeReader.h"
 
-#include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <memory>
@@ -19,12 +18,15 @@ CADPRACTICE_GEOMETRY_NAMESPACE_BEGIN
 
 namespace
 {
-	/** @brief 支持的扩展名，读取器分派与对外列表共用这一份 */
-	const std::vector<std::string>& ReadExtensions()
+	/** @brief 按扩展名分派读取器；扩展名不认识时返回 false */
+	bool IsStepExtension(const std::string& extension)
 	{
-		static const std::vector<std::string> extensions{"step", "stp", "iges", "igs"};
+		return extension == "step" || extension == "stp";
+	}
 
-		return extensions;
+	bool IsIgesExtension(const std::string& extension)
+	{
+		return extension == "iges" || extension == "igs";
 	}
 
 	std::string ToLowerExtension(const std::filesystem::path& path)
@@ -43,11 +45,6 @@ namespace
 			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
 		return extension;
-	}
-
-	bool IsStepExtension(const std::string& extension)
-	{
-		return extension == "step" || extension == "stp";
 	}
 
 	/**
@@ -118,20 +115,14 @@ ReadResult ReadShapeFile(const std::string& path)
 		return ReadResult{ReadStatus::FileNotFound, {}};
 
 	const std::string extension = ToLowerExtension(path);
-	const std::vector<std::string> supportedExtensions = SupportedReadExtensions();
-
-	if (std::find(supportedExtensions.begin(), supportedExtensions.end(), extension) == supportedExtensions.end())
-		return ReadResult{ReadStatus::UnsupportedFormat, {}};
 
 	if (IsStepExtension(extension))
 		return ReadWith<STEPControl_Reader>(path);
 
-	return ReadWith<IGESControl_Reader>(path);
-}
+	if (IsIgesExtension(extension))
+		return ReadWith<IGESControl_Reader>(path);
 
-std::vector<std::string> SupportedReadExtensions()
-{
-	return ReadExtensions();
+	return ReadResult{ReadStatus::UnsupportedFormat, {}};
 }
 
 CADPRACTICE_GEOMETRY_NAMESPACE_END

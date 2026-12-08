@@ -41,13 +41,4 @@ struct ReadResult
  */
 CADPRACTICE_GEOMETRY_API ReadResult ReadShapeFile(const std::string& path);
 
-/**
- * @brief 取支持读入的扩展名，均为小写、不含点
- *
- * 供调用方拼装文件对话框的过滤器，使格式列表只有一个出处。
- *
- * @return 扩展名列表
- */
-CADPRACTICE_GEOMETRY_API std::vector<std::string> SupportedReadExtensions();
-
 CADPRACTICE_GEOMETRY_NAMESPACE_END

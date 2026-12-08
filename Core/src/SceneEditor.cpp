@@ -225,9 +225,4 @@ std::vector<EntitySummary> SceneEditor::GetSelectedEntities() const
 	return m_impl->scene.GetSelectedEntities();
 }
 
-std::vector<std::string> SceneEditor::SupportedExtensions()
-{
-	return Geometry::SupportedReadExtensions();
-}
-
 CADPRACTICE_CORE_NAMESPACE_END

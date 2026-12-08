@@ -12,7 +12,6 @@
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QString>
-#include <QStringList>
 
 #include "Core/AppController.h"
 #include "Core/EntityId.h"
@@ -158,19 +157,6 @@ void MainWindow::Impl::CancelCurrentOperation()
 
 namespace
 {
-	/** @brief 按能力列表拼出文件对话框的过滤器，格式名不在此处写死 */
-	QString BuildFileFilter(const std::vector<std::string>& extensions)
-	{
-		QStringList patterns;
-
-		for (const std::string& extension : extensions)
-		{
-			patterns.append(QStringLiteral("*.") + QString::fromStdString(extension));
-		}
-
-		return QStringLiteral("几何文件 (%1);;全部文件 (*)").arg(patterns.join(QLatin1Char(' ')));
-	}
-
 	/** @brief 把导入状态转成用户能看懂的原因 */
 	QString DescribeImportFailure(Core::ImportStatus status)
 	{
@@ -192,8 +178,11 @@ namespace
 
 void MainWindow::Impl::OnActionOpenFileTriggered()
 {
-	const QString filter = BuildFileFilter(Core::SceneEditor::SupportedExtensions());
-	const QString path = QFileDialog::getOpenFileName(window, QStringLiteral("打开几何文件"), QString(), filter);
+	const QString path = QFileDialog::getOpenFileName(
+		window,
+		QStringLiteral("打开几何文件"),
+		QString(),
+		QStringLiteral("STEP (*.step *.stp);;IGES (*.iges *.igs)"));
 
 	if (path.isEmpty())
 		return;

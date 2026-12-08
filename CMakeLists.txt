@@ -26,6 +26,34 @@ add_subdirectory(Render)
 add_subdirectory(Core)
 add_subdirectory(View)
 add_subdirectory(UserInterface)
+
+# 几何样例生成器：产出 samples/ 供人工验收「文件 → 打开…」。
+# 必须在 CadPractice 之前定义，后者要在自己的 POST_BUILD 里调用它。
+# 不参与产品与 ctest，可用 -DCADPRACTICE_BUILD_SAMPLES=OFF 关闭。
+option(CADPRACTICE_BUILD_SAMPLES "构建几何样例生成器" ON)
+
+if (CADPRACTICE_BUILD_SAMPLES)
+    # 与 Geometry 用同一套组件闭包；OCCT 组件按书写顺序 include，被依赖的必须先出现。
+    find_package(OpenCASCADE REQUIRED COMPONENTS
+        FoundationClasses
+        ModelingData
+        ModelingAlgorithms
+        Visualization
+        ApplicationFramework
+        DataExchange
+    )
+
+    add_executable(MakeSamples tools/MakeSamples.cpp)
+    target_link_libraries(MakeSamples PRIVATE
+        TKDESTEP
+        TKDEIGES
+        TKXSBase
+        TKPrim
+        TKTopAlgo
+        TKBO
+    )
+endif ()
+
 add_subdirectory(CadPractice)
 
 # 测试与架构静态检查。约束的机器判定，见 docs/dev/设计.md §7。

@@ -9,8 +9,6 @@
  * 构造与工作。这是将来离屏渲染 / 无头导出的前提。
  *********************************************************************/
 
-#include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -449,20 +447,6 @@ namespace
 		CheckCounts(scene, renderer, 4, "空入参后");
 	}
 
-	/** @brief 支持列表应是小写、不含点，且与读取器实际认的一致 */
-	void TestSupportedReadExtensions()
-	{
-		const std::vector<std::string> extensions = Core::SceneEditor::SupportedExtensions();
-
-		Check(!extensions.empty(), "支持的扩展名不应为空");
-
-		for (const std::string& extension : extensions)
-		{
-			Check(!extension.empty() && extension.front() != '.', "扩展名不应含点：" + extension);
-			Check(std::none_of(extension.begin(), extension.end(), [](unsigned char c) { return std::isupper(c) != 0; }), "扩展名应为小写：" + extension);
-		}
-	}
-
 	/** @brief 文件不存在：报 FileNotFound，且不因扩展名判定被误报为格式问题 */
 	void TestReadMissingFile()
 	{
@@ -583,7 +567,6 @@ int main()
 	TestSignalsFireOnRealChangesOnly();
 	TestAddShapesBatch();
 	TestNoOpCommandNotPushed();
-	TestSupportedReadExtensions();
 	TestReadMissingFile();
 	TestReadUnsupportedExtension();
 	TestReadCorruptFile();

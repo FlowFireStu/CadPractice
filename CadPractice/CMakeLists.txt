@@ -22,3 +22,12 @@ add_custom_command(TARGET CadPractice POST_BUILD
 add_custom_command(TARGET CadPractice POST_BUILD
 	COMMAND Qt6::windeployqt --no-translations --no-system-d3d-compiler --no-opengl-sw $<TARGET_FILE:CadPractice>
 )
+
+# 生成测试用的几何样例到 samples/ 子目录，供人工验收「文件 → 打开…」。
+# 生成器是独立目标，失败不应阻断主程序构建。
+if (TARGET MakeSamples)
+	add_custom_command(TARGET CadPractice POST_BUILD
+		COMMAND MakeSamples "$<TARGET_FILE_DIR:CadPractice>/samples"
+		COMMENT "生成几何样例文件"
+	)
+endif ()
