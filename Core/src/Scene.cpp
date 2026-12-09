@@ -10,6 +10,7 @@
 #include "Entity.h"
 #include "Geometry/Shape.h"
 #include "Render/Renderer.h"
+
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 namespace

@@ -5,6 +5,10 @@ add_library(UserInterface SHARED
 	include/UserInterface/MainWindow.h
 	src/MainWindow.cpp
 	src/MainWindow.ui
+	src/ParameterDialog.cpp
+	src/ParameterDialog.h
+	src/PrimitiveDialogs.cpp
+	src/PrimitiveDialogs.h
 	src/SignalBridge.cpp
 	src/SignalBridge.h
 )

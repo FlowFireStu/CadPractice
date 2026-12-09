@@ -150,7 +150,7 @@ class Entity
 | `CommandStack` | **内部头** | 只认识 `Command`，按顺序保存 |
 | `AddShapesCommand` | 公共头 | 把给定形状加入场景 |
 | `RemoveEntitiesCommand` | 公共头 | 认识 `Scene`，按标识移除 |
-| `SceneEditor` | 公共头 | 业务决策，造形状并交给命令 |
+| `SceneEditor` | 公共头 | 业务决策：朝向约定、参数转换、文件读入 |
 | `Entity` | **内部头** | 只认识几何与自己的显隐状态，不认识渲染器与标识 |
 
 **框架与业务的分界**：`Command` 与 `CommandStack` 是通用设施，接口里不出现 `Scene`、`Entity` 或几何类型。命令自己持有它需要操作的东西，因此同一个栈可以服务任意业务。
@@ -163,20 +163,22 @@ class Entity
 
 ### 业务决策在编辑器，不在命令
 
-`SceneEditor` 承担所有"造什么"的判断：默认尺寸、按放置序号推算锚点、朝向约定、文件读入。命令只负责把结果放进场景并支持撤销：
+`SceneEditor` 承担所有"造什么"的判断：朝向约定、参数到几何类型的转换、文件读入。**尺寸与位置由用户给出，Core 不提供任何默认值**——这是 `规划.md` §2.7b 的结论：默认摆放让任意两实体永不相交，布尔运算的交、差两项因此无法验收。
 
 ```cpp
-EntityId SceneEditor::AddCylinder()
+EntityId SceneEditor::AddCylinder(const Point3D& anchor, double radius, double height)
 {
-	const Geometry::Point anchor = AnchorOf(m_impl->AcquirePlacementOrdinal());
-
-	return AddShape(Geometry::MakeCylinder(PlacementAt(anchor), DefaultCylinderRadius, DefaultCylinderHeight));
+	return m_impl->AddShape(Geometry::MakeCylinder(PlacementAt(anchor), radius, height));
 }
 ```
 
-锚点的语义由各方法自己解释：长方体当角点、球当球心（并自行抬高一个半径）、圆柱当底面圆心。
+锚点的语义由各方法自己解释：长方体当角点、球当球心、圆柱当底面圆心。
 
-**空形状不入场景**：`AddShape` 里先判 `IsEmpty()`，退化输入不会变成实体。
+> 线段与矩形不是几何体而是草图图元，业务层没有创建入口，归 `规划.md` §2.9。
+
+**跨层参数用 `GeometryData.h` 里的 DTO**（`Point3D` / `Size3D`），不用 `Geometry::Point`：窗口层的 include 路径里没有几何模块，公共头一旦按值或按引用出现几何类型，窗口层立刻 C1083。转换只在 `SceneEditor.cpp` 的 `ToGeometryPoint` 一处发生。
+
+**空形状不入场景**：`AddShape` 里先判 `IsEmpty()`，退化输入不会变成实体，也不产生撤销步。
 
 ### 朝向是业务决策，在编辑器里给出
 
@@ -185,20 +187,16 @@ EntityId SceneEditor::AddCylinder()
 编辑器用 `PlacementAt(anchor)` 给出摆放：
 
 ```cpp
-Geometry::Placement PlacementAt(const Geometry::Point& anchor)
+Geometry::Placement PlacementAt(const Point3D& anchor)
 {
 	return Geometry::Placement(
-		anchor,
+		ToGeometryPoint(anchor),
 		Geometry::Direction(0.0, 0.0, 1.0),
 		Geometry::Direction(1.0, 0.0, 0.0));
 }
 ```
 
-### 放置序号由编辑器铸造
-
-`SceneEditor::Impl::AcquirePlacementOrdinal()` 铸造单调递增、永不复用的序号，供推算摆放位置，不参与身份判断。
-
-它是**业务策略**，因此不在场景里：场景只负责身份标识（`nextId`），"新实体摆在哪"是编辑器的判断。
+朝向暂时不由用户指定，因此不放进 `Point3D`——它是业务约定，不是用户输入。
 
 ### 文件导入
 
@@ -218,7 +216,8 @@ Geometry::Placement PlacementAt(const Geometry::Point& anchor)
 
 | 边界 | 说明 |
 |---|---|
-| 五类图元，无参数化入口 | 尺寸与位置全部由 `SceneEditor` 内部决定，用户不能指定；见 `docs/dev/规划.md` §2.1 |
+| 三类图元，线段与矩形归草图 | 长方体、圆柱、球由用户给尺寸与位置；线段与矩形不是几何体而是草图图元，业务层不提供创建入口，几何层的 `MakeLine` / `MakeRectangle` 保留备用，见 `docs/dev/规划.md` §2.7b |
+| 不能移动已有实体 | 形状不可原地修改，改位置要替换实体记录；需要时新增 `TransformCommand`，见 `docs/dev/规划.md` §2.7b |
 | 无隐藏/显示开关 | 显隐状态已在 `Entity` 中，尚无 UI 入口 |
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；已确认不需要稳定，见 `docs/dev/规划.md` §2.3 |
 | 渲染器可被多场景共享，但当前只用了一个 | 代码已按共享正确实现，见上文 |

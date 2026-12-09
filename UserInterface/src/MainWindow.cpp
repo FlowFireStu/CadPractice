@@ -15,8 +15,10 @@
 
 #include "Core/AppController.h"
 #include "Core/EntityId.h"
+#include "Core/GeometryData.h"
 #include "Core/SceneEditor.h"
 #include "View/RenderView.h"
+#include "PrimitiveDialogs.h"
 #include "SignalBridge.h"
 #include "ui_MainWindow.h"
 
@@ -32,8 +34,6 @@ public:
 	void OnActionAddBoxTriggered();
 	void OnActionAddCylinderTriggered();
 	void OnActionAddSphereTriggered();
-	void OnActionAddLineTriggered();
-	void OnActionAddRectangleTriggered();
 	void OnActionClearAllTriggered();
 	void OnActionUndoTriggered();
 	void OnActionRedoTriggered();
@@ -82,8 +82,6 @@ MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController>
 	connect(ui->actionAddBox, &QAction::triggered, window, [this] { OnActionAddBoxTriggered(); });
 	connect(ui->actionAddCylinder, &QAction::triggered, window, [this] { OnActionAddCylinderTriggered(); });
 	connect(ui->actionAddSphere, &QAction::triggered, window, [this] { OnActionAddSphereTriggered(); });
-	connect(ui->actionAddLine, &QAction::triggered, window, [this] { OnActionAddLineTriggered(); });
-	connect(ui->actionAddRectangle, &QAction::triggered, window, [this] { OnActionAddRectangleTriggered(); });
 	connect(ui->actionClearAll, &QAction::triggered, window, [this] { OnActionClearAllTriggered(); });
 	connect(ui->actionUndo, &QAction::triggered, window, [this] { OnActionUndoTriggered(); });
 	connect(ui->actionRedo, &QAction::triggered, window, [this] { OnActionRedoTriggered(); });
@@ -107,27 +105,32 @@ MainWindow::Impl::~Impl() = default;
 
 void MainWindow::Impl::OnActionAddBoxTriggered()
 {
-	controller->GetSceneEditor().AddBox();
+	BoxDialog dialog(window);
+
+	if (dialog.exec() != QDialog::Accepted)
+		return;
+
+	controller->GetSceneEditor().AddBox(dialog.Anchor(), dialog.Size());
 }
 
 void MainWindow::Impl::OnActionAddCylinderTriggered()
 {
-	controller->GetSceneEditor().AddCylinder();
+	CylinderDialog dialog(window);
+
+	if (dialog.exec() != QDialog::Accepted)
+		return;
+
+	controller->GetSceneEditor().AddCylinder(dialog.Anchor(), dialog.Radius(), dialog.Height());
 }
 
 void MainWindow::Impl::OnActionAddSphereTriggered()
 {
-	controller->GetSceneEditor().AddSphere();
-}
+	SphereDialog dialog(window);
 
-void MainWindow::Impl::OnActionAddLineTriggered()
-{
-	controller->GetSceneEditor().AddLine();
-}
+	if (dialog.exec() != QDialog::Accepted)
+		return;
 
-void MainWindow::Impl::OnActionAddRectangleTriggered()
-{
-	controller->GetSceneEditor().AddRectangle();
+	controller->GetSceneEditor().AddSphere(dialog.Center(), dialog.Radius());
 }
 
 void MainWindow::Impl::OnActionClearAllTriggered()

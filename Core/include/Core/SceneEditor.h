@@ -13,6 +13,7 @@
 #include "Core/Editor.h"
 #include "Core/EntityId.h"
 #include "Core/EntitySummary.h"
+#include "Core/GeometryData.h"
 
 namespace Geometry
 {
@@ -55,34 +56,29 @@ public:
 	// ---- 业务动作：产生命令，可撤销 ----
 
 	/**
-	 * @brief 添加一个长方体
+	 * @brief 按用户给定的摆放与尺寸添加一个长方体
+	 * @param anchor 最小角点
+	 * @param size 沿三轴的尺寸
 	 * @return 新实体标识；形状构造失败时为空标识（0）
 	 */
-	EntityId AddBox();
+	EntityId AddBox(const Point3D& anchor, const Size3D& size);
 
 	/**
-	 * @brief 添加一个圆柱
+	 * @brief 按用户给定的摆放与尺寸添加一个圆柱
+	 * @param anchor 底面圆心
+	 * @param radius 底面半径
+	 * @param height 高度，轴向沿世界 Z 轴
 	 * @return 新实体标识；形状构造失败时为空标识（0）
 	 */
-	EntityId AddCylinder();
+	EntityId AddCylinder(const Point3D& anchor, double radius, double height);
 
 	/**
-	 * @brief 添加一个球
+	 * @brief 按用户给定的球心与半径添加一个球
+	 * @param center 球心
+	 * @param radius 半径
 	 * @return 新实体标识；形状构造失败时为空标识（0）
 	 */
-	EntityId AddSphere();
-
-	/**
-	 * @brief 添加一条线段
-	 * @return 新实体标识；形状构造失败时为空标识（0）
-	 */
-	EntityId AddLine();
-
-	/**
-	 * @brief 添加一个矩形
-	 * @return 新实体标识；形状构造失败时为空标识（0）
-	 */
-	EntityId AddRectangle();
+	EntityId AddSphere(const Point3D& center, double radius);
 
 	/**
 	 * @brief 从文件导入形状

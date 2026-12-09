@@ -7,6 +7,7 @@ add_library(Core SHARED
 	include/Core/Editor.h
 	include/Core/EntityId.h
 	include/Core/EntitySummary.h
+	include/Core/GeometryData.h
 	include/Core/Scene.h
 	include/Core/SceneEditor.h
 	include/Core/Signal.h

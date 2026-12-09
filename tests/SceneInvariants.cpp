@@ -88,6 +88,20 @@ namespace
 			Geometry::Direction(1.0, 0.0, 0.0));
 	}
 
+	/**
+	 * @brief 在给定偏移处添加一个标准长方体
+	 *
+	 * 创建参数已全部由调用方给出，Core 不再有任何默认摆放，因此测试自行
+	 * 提供位置。偏移量让多个实体不重叠，便于将来加基于位置的断言。
+	 */
+	Core::EntityId AddTestBox(Core::SceneEditor& editor, double offsetX = 0.0)
+	{
+		const Core::Point3D anchor{ offsetX, 0.0, 0.0 };
+		const Core::Size3D size{ 100.0, 100.0, 100.0 };
+
+		return editor.AddBox(anchor, size);
+	}
+
 	/** @brief 添加、撤销、重做三个动作后实体与渲染对象数始终一致 */
 	void TestCountsTrackThroughUndoRedo()
 	{
@@ -98,7 +112,7 @@ namespace
 
 		CheckCounts(scene, renderer, 0, "初始状态");
 
-		sceneEditor.AddBox();
+		AddTestBox(sceneEditor);
 		CheckCounts(scene, renderer, 1, "添加一个长方体后");
 
 		sceneEditor.Undo();
@@ -118,7 +132,7 @@ namespace
 
 		for (int i = 0; i < 3; ++i)
 		{
-			sceneEditor.AddBox();
+			AddTestBox(sceneEditor);
 		}
 
 		CheckCounts(scene, renderer, 3, "添加三个后");
@@ -149,8 +163,8 @@ namespace
 		Core::Scene scene(renderer, appSignals);
 		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		sceneEditor.AddBox();
-		sceneEditor.AddBox();
+		AddTestBox(sceneEditor);
+		AddTestBox(sceneEditor);
 
 		const std::vector<Core::EntityId> before = scene.GetEntityIds();
 		Check(before.size() == 2, "应有 2 个实体");
@@ -182,7 +196,7 @@ namespace
 
 		for (int i = 0; i < 4; ++i)
 		{
-			sceneEditor.AddBox();
+			AddTestBox(sceneEditor);
 		}
 
 		const std::vector<Core::EntityId> before = scene.GetEntityIds();
@@ -213,7 +227,7 @@ namespace
 
 			for (int i = 0; i < 3; ++i)
 			{
-				sceneEditor.AddBox();
+				AddTestBox(sceneEditor);
 			}
 
 			CheckCounts(scene, renderer, 3, "场景存活时");
@@ -222,7 +236,7 @@ namespace
 		Check(renderer.GetObjectCount() == 0, "场景销毁后渲染器不应有残留对象，实为 " + std::to_string(renderer.GetObjectCount()));
 	}
 
-	/** @brief 五类图元都能构造成功并进入场景 */
+	/** @brief 三类图元都能构造成功并进入场景 */
 	void TestAllPrimitivesConstruct()
 	{
 		Render::Renderer renderer;
@@ -230,13 +244,11 @@ namespace
 		Core::Scene scene(renderer, appSignals);
 		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		sceneEditor.AddBox();
-		sceneEditor.AddCylinder();
-		sceneEditor.AddSphere();
-		sceneEditor.AddLine();
-		sceneEditor.AddRectangle();
+		AddTestBox(sceneEditor);
+		sceneEditor.AddCylinder(Core::Point3D{}, 50.0, 100.0);
+		sceneEditor.AddSphere(Core::Point3D{ 0.0, 0.0, 50.0 }, 50.0);
 
-		CheckCounts(scene, renderer, 5, "五类图元各添加一次后");
+		CheckCounts(scene, renderer, 3, "三类图元各添加一次后");
 	}
 
 	/** @brief 退化输入返回空形状，命令不入场景 */
@@ -279,36 +291,57 @@ namespace
 		Check(source.IsEmpty(), "再次查询移动源不应崩溃");
 	}
 
-	/** @brief 放置序号单调递增，删除后不回退 */
-	void TestPlacementOrdinalMonotonic()
+	/**
+	 * @brief 创建参数完全由调用方决定，Core 不再提供任何默认摆放
+	 *
+	 * 覆盖三点：同一位置可以重复创建（不再有防重叠的自动偏移）、
+	 * 位置真的被采用、清空后按新参数创建仍正常。
+	 */
+	void TestCreationUsesCallerParameters()
 	{
 		Render::Renderer renderer;
 		Core::AppSignals appSignals;
 		Core::Scene scene(renderer, appSignals);
 		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		sceneEditor.AddBox();
-		sceneEditor.AddBox();
-		sceneEditor.AddBox();
+		// 三个实体摆在完全相同的位置：Core 不做任何自动避让
+		AddTestBox(sceneEditor);
+		AddTestBox(sceneEditor);
+		AddTestBox(sceneEditor);
 
-		const std::vector<Core::EntityId> ids = scene.GetEntityIds();
-		Check(ids.size() == 3, "应有 3 个实体");
+		CheckCounts(scene, renderer, 3, "同位置重复创建三个长方体后");
 
-		if (ids.size() != 3)
-			return;
-
-		// 删掉中间一个：放置序号不应回退，新实体不得摆回已用过的位置。
-		// 拾取需要渲染窗口，测试里没有，因此按标识直接移除而不走点选。
-		// 取回的实体在此析构，因此需要 Entity 的完整定义——测试改为只验证新增侧。
 		sceneEditor.RemoveAll();
-
 		Check(scene.GetEntityCount() == 0, "清空后应为空");
 
-		// 序号只增不减：清空后新增的实体不会回到 0 号位置
-		const Core::EntityId fresh = sceneEditor.AddBox();
-
+		const Core::EntityId fresh = AddTestBox(sceneEditor, 500.0);
 		Check(fresh != 0, "清空后仍能新增");
 		Check(scene.GetEntityCount() == 1, "清空后新增应回到 1 个实体");
+	}
+
+	/** @brief 退化参数返回空标识，且不产生实体、不产生撤销步 */
+	void TestDegenerateCreationRejected()
+	{
+		Render::Renderer renderer;
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
+		Core::SceneEditor sceneEditor(scene, appSignals);
+
+		const Core::Point3D origin;
+		const Core::Size3D zeroSize{ 0.0, 100.0, 100.0 };
+		const Core::Size3D negativeSize{ -10.0, 100.0, 100.0 };
+
+		Check(sceneEditor.AddBox(origin, zeroSize) == 0, "零尺寸长方体应返回空标识");
+		Check(sceneEditor.AddBox(origin, negativeSize) == 0, "负尺寸长方体应返回空标识");
+		Check(sceneEditor.AddCylinder(origin, 0.0, 100.0) == 0, "零半径圆柱应返回空标识");
+		Check(sceneEditor.AddCylinder(origin, 50.0, 0.0) == 0, "零高度圆柱应返回空标识");
+		Check(sceneEditor.AddSphere(origin, 0.0) == 0, "零半径球应返回空标识");
+		Check(sceneEditor.AddSphere(origin, -5.0) == 0, "负半径球应返回空标识");
+
+		CheckCounts(scene, renderer, 0, "全部退化参数之后");
+
+		// 空转命令不得入栈：撤销栈应为空
+		Check(!sceneEditor.CanUndo(), "退化参数不应产生撤销步");
 	}
 
 	/**
@@ -336,14 +369,14 @@ namespace
 		scene.ClearSelection();
 		Check(selectionChanges == 0, "无选中时清空选择不应发选中信号");
 
-		sceneEditor.AddBox();
+		AddTestBox(sceneEditor);
 		Check(entityChanges == 1, "添加一个实体应发一次实体变化信号，实为 " + std::to_string(entityChanges));
 		Check(undoChanges == 1, "执行一条命令应发一次撤销状态信号，实为 " + std::to_string(undoChanges));
 
 		// 拾取需要渲染窗口，测试里没有，因此直接验证批量接口的信号次数
 		for (int i = 0; i < 3; ++i)
 		{
-			sceneEditor.AddBox();
+			AddTestBox(sceneEditor);
 		}
 
 		Check(entityChanges == 4, "再添加三个应累计四次实体变化信号，实为 " + std::to_string(entityChanges));
@@ -371,7 +404,7 @@ namespace
 		appSignals.entitiesChanged.Disconnect(id);
 
 		const int beforeDetached = entityChanges;
-		sceneEditor.AddBox();
+		AddTestBox(sceneEditor);
 		Check(entityChanges == beforeDetached + 1, "断开后不该重复计数");
 	}
 
@@ -388,7 +421,7 @@ namespace
 		Core::Scene scene(renderer, appSignals);
 		Core::SceneEditor sceneEditor(scene, appSignals);
 
-		sceneEditor.AddBox();
+		AddTestBox(sceneEditor);
 
 		// 先撤销，让重做栈里有一条记录
 		sceneEditor.Undo();
@@ -563,7 +596,8 @@ int main()
 	TestAllPrimitivesConstruct();
 	TestDegenerateInputRejected();
 	TestMovedShapeStaysValid();
-	TestPlacementOrdinalMonotonic();
+	TestCreationUsesCallerParameters();
+	TestDegenerateCreationRejected();
 	TestSignalsFireOnRealChangesOnly();
 	TestAddShapesBatch();
 	TestNoOpCommandNotPushed();

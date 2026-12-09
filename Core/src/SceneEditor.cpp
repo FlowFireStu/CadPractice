@@ -1,6 +1,5 @@
 #include "Core/SceneEditor.h"
 
-#include <cstdint>
 #include <utility>
 
 #include "Core/AppSignals.h"
@@ -17,38 +16,24 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 namespace
 {
-	constexpr double DefaultBoxSize = 100.0;
-	constexpr double DefaultCylinderRadius = 50.0;
-	constexpr double DefaultCylinderHeight = 100.0;
-	constexpr double DefaultSphereRadius = 50.0;
-	constexpr double DefaultLineLength = 100.0;
-	constexpr double DefaultRectangleSize = 100.0;
-
-	/** @brief 摆放间距，保证相邻实体不重叠 */
-	constexpr double DefaultSpacing = 150.0;
-
-	constexpr std::uint64_t ItemsPerRow = 3;
-
-	/** @brief 朝向由业务层决定，几何层不隐含世界系约定 */
-	Geometry::Placement PlacementAt(const Geometry::Point& anchor)
+	/** @brief 把本模块的坐标转成几何模块的坐标，是全项目唯一的转换点 */
+	Geometry::Point ToGeometryPoint(const Point3D& point)
 	{
-		return Geometry::Placement(
-			anchor,
-			Geometry::Direction(0.0, 0.0, 1.0),
-			Geometry::Direction(1.0, 0.0, 0.0));
+		return Geometry::Point{ point.x, point.y, point.z };
 	}
 
-	/** @brief 按放置序号推算摆放锚点 */
-	Geometry::Point AnchorOf(std::uint64_t ordinal)
+	/**
+	 * @brief 由角点给出默认朝向的摆放
+	 *
+	 * 朝向是业务约定：目前一律取世界 Z 为法向、世界 X 为面内参考轴。
+	 * 用户尚不能指定朝向，因此不放进 `Point3D`。
+	 */
+	Geometry::Placement PlacementAt(const Point3D& anchor)
 	{
-		const std::uint64_t column = ordinal % ItemsPerRow;
-		const std::uint64_t row = ordinal / ItemsPerRow;
-
-		return Geometry::Point{
-			static_cast<double>(column) * DefaultSpacing,
-			static_cast<double>(row) * DefaultSpacing,
-			0.0
-		};
+		return Geometry::Placement(
+			ToGeometryPoint(anchor),
+			Geometry::Direction(0.0, 0.0, 1.0),
+			Geometry::Direction(1.0, 0.0, 0.0));
 	}
 
 	/** @brief 把几何模块的读取状态映射为本模块的导入状态 */
@@ -80,9 +65,6 @@ public:
 	{
 	}
 
-	/** @brief 铸造一个放置序号，单调递增、永不复用 */
-	std::uint64_t AcquirePlacementOrdinal();
-
 	/**
 	 * @brief 把形状放进场景并入历史
 	 * @param shape 形状，为空时不入场景
@@ -93,15 +75,7 @@ public:
 	SceneEditor& editor;
 	Scene& scene;
 	AppSignals& appSignals;
-
-	/** @brief 只增不减，删除实体后不回退 */
-	std::uint64_t nextPlacementOrdinal = 0;
 };
-
-std::uint64_t SceneEditor::Impl::AcquirePlacementOrdinal()
-{
-	return nextPlacementOrdinal++;
-}
 
 EntityId SceneEditor::Impl::AddShape(const Geometry::Shape& shape)
 {
@@ -127,43 +101,19 @@ SceneEditor::SceneEditor(Scene& scene, AppSignals& appSignals)
 
 SceneEditor::~SceneEditor() = default;
 
-EntityId SceneEditor::AddBox()
+EntityId SceneEditor::AddBox(const Point3D& anchor, const Size3D& size)
 {
-	const Geometry::Point anchor = AnchorOf(m_impl->AcquirePlacementOrdinal());
-
-	return m_impl->AddShape(Geometry::MakeBox(PlacementAt(anchor), DefaultBoxSize, DefaultBoxSize, DefaultBoxSize));
+	return m_impl->AddShape(Geometry::MakeBox(PlacementAt(anchor), size.x, size.y, size.z));
 }
 
-EntityId SceneEditor::AddCylinder()
+EntityId SceneEditor::AddCylinder(const Point3D& anchor, double radius, double height)
 {
-	const Geometry::Point anchor = AnchorOf(m_impl->AcquirePlacementOrdinal());
-
-	return m_impl->AddShape(Geometry::MakeCylinder(PlacementAt(anchor), DefaultCylinderRadius, DefaultCylinderHeight));
+	return m_impl->AddShape(Geometry::MakeCylinder(PlacementAt(anchor), radius, height));
 }
 
-EntityId SceneEditor::AddSphere()
+EntityId SceneEditor::AddSphere(const Point3D& center, double radius)
 {
-	const Geometry::Point anchor = AnchorOf(m_impl->AcquirePlacementOrdinal());
-
-	// 锚点是球心，抬高一个半径让球落在摆放平面上
-	const Geometry::Point center{anchor.x, anchor.y, anchor.z + DefaultSphereRadius};
-
-	return m_impl->AddShape(Geometry::MakeSphere(center, DefaultSphereRadius));
-}
-
-EntityId SceneEditor::AddLine()
-{
-	const Geometry::Point anchor = AnchorOf(m_impl->AcquirePlacementOrdinal());
-	const Geometry::Point to{anchor.x + DefaultLineLength, anchor.y + DefaultLineLength, anchor.z};
-
-	return m_impl->AddShape(Geometry::MakeLine(anchor, to));
-}
-
-EntityId SceneEditor::AddRectangle()
-{
-	const Geometry::Point anchor = AnchorOf(m_impl->AcquirePlacementOrdinal());
-
-	return m_impl->AddShape(Geometry::MakeRectangle(PlacementAt(anchor), DefaultRectangleSize, DefaultRectangleSize));
+	return m_impl->AddShape(Geometry::MakeSphere(ToGeometryPoint(center), radius));
 }
 
 ImportStatus SceneEditor::ImportShapes(const std::string& path)
