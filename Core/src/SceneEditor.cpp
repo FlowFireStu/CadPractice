@@ -150,12 +150,32 @@ void SceneEditor::RemoveAll()
 	Apply(std::make_unique<RemoveEntitiesCommand>(m_impl->scene, ids));
 }
 
+void SceneEditor::SetSelectionMode(SelectionMode mode)
+{
+	m_impl->scene.SetSelectionMode(mode);
+}
+
+SelectionMode SceneEditor::GetSelectionMode() const
+{
+	return m_impl->scene.GetSelectionMode();
+}
+
+void SceneEditor::HoverAt(double displayX, double displayY)
+{
+	m_impl->scene.HoverAt(displayX, displayY);
+}
+
+void SceneEditor::ClearHover()
+{
+	m_impl->scene.ClearHover();
+}
+
 void SceneEditor::SelectAt(double displayX, double displayY)
 {
 	m_impl->scene.SelectAt(displayX, displayY);
 }
 
-void SceneEditor::CancelSelection()
+void SceneEditor::ClearSelection()
 {
 	m_impl->scene.ClearSelection();
 }

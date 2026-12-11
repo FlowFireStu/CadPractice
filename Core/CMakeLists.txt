@@ -10,6 +10,7 @@ add_library(Core SHARED
 	include/Core/GeometryData.h
 	include/Core/Scene.h
 	include/Core/SceneEditor.h
+	include/Core/SelectionMode.h
 	include/Core/Signal.h
 	src/AppController.cpp
 	src/CommandStack.cpp

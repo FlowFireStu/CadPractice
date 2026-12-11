@@ -41,6 +41,22 @@ UserInterface
 
 **右键的 `Up` 必须成对调用基类**，否则旋转状态不会结束。
 
+`SelectionStyle::IsRotating()` 记录右键是否处于按下拖拽状态。它比基类的 `State` 更粗——这里只需要知道"是否在拖拽"，不需要区分旋转还是其他动作，也不依赖基类何时进出 `StartState`。
+
+### 鼠标移动发坐标，拖拽期间不发
+
+`mouseMoved(displayX, displayY)` 与 `mouseLeft()` 同样是纯数据信号，坐标契约与左键一致。
+
+**右键拖拽期间不发 `mouseMoved`**：此时鼠标用于旋转视图，不指向选择目标，照常上报会让高亮随视角乱跳。判断在 `View` 内部完成——"我自己的鼠标正被按着拖"是交互状态，不涉及任何业务语义，不属于"`View` 不判定语义"要禁止的那一类。
+
+`mouseLeft()` 在鼠标离开渲染区时发出，上层据此清除悬停目标。**没有它，最后一个目标的高亮会永久残留**。
+
+### 光标由上层指定，本模块只施加
+
+`SetCursorShape(Qt::CursorShape)` 把光标设到内部渲染控件上。上层拿不到那个控件（它由本模块私有持有），这是唯一的设置入口。
+
+**本模块不判断何时该用哪种形状**——"处于选择模式所以用十字"是业务判断，属于窗口层。这里只接受一个已决定的形状，与 `InstallKeyEventFilter` 提供挂载点、不判定按键语义是同一条。
+
 ### 按键不走信号，走事件过滤器挂载点
 
 `InstallKeyEventFilter(filter)` 把上层的过滤器装到内部渲染控件上。这不是把 Esc 的判定搬进 `View`——**`View` 不判定任何按键语义**，它只提供挂载点。
@@ -71,7 +87,7 @@ UserInterface
 
 ### 回调必须经静态入口
 
-`vtkCallbackCommand` 只接受 C 函数指针，成员函数不能直接用作指针，因此 `Impl::OnLeftButtonPressed` 是 `static`。
+`vtkCallbackCommand` 只接受 C 函数指针，成员函数不能直接用作指针，因此 `Impl` 里的回调入口都是 `static`。
 
 回调里 `clientData` 是一个 `void*`，而发信号要 `RenderView*`、取交互器要 `QVTKOpenGLNativeWidget*`，所以 `Impl` 同时持有这两个指针。
 

@@ -9,6 +9,7 @@
 #include "Core/AppSignals.h"
 #include "Entity.h"
 #include "Geometry/Shape.h"
+#include "Render/HighlightLevel.h"
 #include "Render/Renderer.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
@@ -55,9 +56,9 @@ public:
 	Impl(Render::Renderer& renderer, AppSignals& appSignals);
 
 	/**
-	 * @brief 把选中项映射成渲染句柄，交给渲染器一次设完高亮
+	 * @brief 把选中项与悬停项映射成高亮档位，交给渲染器一次设完
 	 *
-	 * 选中态与高亮由一次调用同步，不存在"选中了但没高亮"的中间态。
+	 * 选中态、悬停态与高亮由一次调用同步，不存在"选中了但没高亮"的中间态。
 	 */
 	void ApplyHighlight();
 
@@ -67,20 +68,24 @@ public:
 	/** @brief 登记一条记录并挂载渲染，不改信号 */
 	void InsertRecord(EntityId id, std::unique_ptr<Entity> entity);
 
+	/** @brief 是否有悬停目标 */
+	bool HasHover() const;
+
 	/** @brief 是否有选中项 */
 	bool HasSelection() const;
 
 	/**
-	 * @brief 实体记录：业务状态与它在渲染器里的挂载、选中态绑成一条
+	 * @brief 实体记录：业务状态与它在渲染器里的挂载、选中与悬停态绑成一条
 	 *
-	 * 三者放在同一结构里，结构上不可能不同步。Entity 只管业务状态，
-	 * handle 与 selected 由 Scene 维护——这是状态到表现的唯一转换点。
+	 * 四者放在同一结构里，结构上不可能不同步。Entity 只管业务状态，
+	 * handle 与交互态由 Scene 维护——这是状态到表现的唯一转换点。
 	 */
 	struct EntityRecord
 	{
 		std::unique_ptr<Entity> entity;
 		std::optional<Render::RenderHandle> handle;  //!< 有值 = 当前已挂载
 		bool selected = false;                       //!< 瞬时交互态，不随命令转移
+		bool hovered = false;                        //!< 瞬时交互态，同一时刻至多一条为真
 	};
 
 	Render::Renderer& renderer;
@@ -88,8 +93,10 @@ public:
 
 	/** @brief 实体记录表 */
 	std::map<EntityId, EntityRecord> records;
-
 	EntityId nextId = 1;
+
+	/** @brief 当前选择模式，None 表示不响应选择 */
+	SelectionMode selectionMode = SelectionMode::None;
 };
 
 Scene::Impl::Impl(Render::Renderer& renderer, AppSignals& appSignals)
@@ -100,17 +107,27 @@ Scene::Impl::Impl(Render::Renderer& renderer, AppSignals& appSignals)
 
 void Scene::Impl::ApplyHighlight()
 {
-	std::vector<Render::RenderHandle> handles;
+	// 选中与悬停各自映射到一档高亮；同一实体两者都占时按档位优先级取胜，
+	// 因此这里先写悬停、再写选中，后者覆盖前者。
+	std::map<Render::RenderHandle, Render::HighlightLevel> levels;
 
 	for (const auto& entry : records)
 	{
-		if (entry.second.selected && entry.second.handle.has_value())
+		if (!entry.second.handle.has_value())
+			continue;
+
+		if (entry.second.hovered)
 		{
-			handles.push_back(*entry.second.handle);
+			levels[*entry.second.handle] = Render::HighlightLevel::Soft;
+		}
+
+		if (entry.second.selected)
+		{
+			levels[*entry.second.handle] = Render::HighlightLevel::Strong;
 		}
 	}
 
-	renderer.SetHighlighted(handles);
+	renderer.SetHighlighted(levels);
 }
 
 std::unique_ptr<Entity> Scene::Impl::TakeRecord(EntityId id)
@@ -147,6 +164,17 @@ void Scene::Impl::InsertRecord(EntityId id, std::unique_ptr<Entity> entity)
 
 	TakeRecord(id);
 	records.emplace(id, std::move(record));
+}
+
+bool Scene::Impl::HasHover() const
+{
+	for (const auto& record : records)
+	{
+		if (record.second.hovered)
+			return true;
+	}
+
+	return false;
 }
 
 bool Scene::Impl::HasSelection() const
@@ -324,8 +352,96 @@ std::size_t Scene::GetEntityCount() const
 	return m_impl->records.size();
 }
 
+void Scene::SetSelectionMode(SelectionMode mode)
+{
+	if (m_impl->selectionMode == mode)
+		return;
+
+	m_impl->selectionMode = mode;
+
+	// 切换模式即放弃原有的选择与悬停：粒度变了，旧的选择不再有意义
+	const bool hadSelection = m_impl->HasSelection();
+	const bool hadHover = m_impl->HasHover();
+
+	for (auto& record : m_impl->records)
+	{
+		record.second.selected = false;
+		record.second.hovered = false;
+	}
+
+	m_impl->ApplyHighlight();
+
+	m_impl->appSignals.selectionModeChanged.Emit();
+	if (hadSelection)
+	{
+		m_impl->appSignals.selectionChanged.Emit();
+	}
+	if (hadHover)
+	{
+		m_impl->appSignals.hoverChanged.Emit();
+	}
+}
+
+SelectionMode Scene::GetSelectionMode() const
+{
+	return m_impl->selectionMode;
+}
+
+void Scene::HoverAt(double displayX, double displayY)
+{
+	if (m_impl->selectionMode == SelectionMode::None)
+		return;
+
+	const std::optional<Render::RenderHandle> handle = m_impl->renderer.Pick(displayX, displayY);
+
+	if (!handle.has_value())
+	{
+		ClearHover();
+		return;
+	}
+
+	// 命中项与当前悬停项相同时不更新
+	bool changed = false;
+
+	for (auto& record : m_impl->records)
+	{
+		if (!record.second.handle.has_value())
+			continue;
+
+		changed = changed ||
+			(record.second.hovered && *record.second.handle != *handle) ||
+			(!record.second.hovered && *record.second.handle == *handle);
+
+		record.second.hovered = *record.second.handle == *handle;
+	}
+
+	if (!changed)
+		return;
+
+	m_impl->ApplyHighlight();
+	m_impl->appSignals.hoverChanged.Emit();
+}
+
+void Scene::ClearHover()
+{
+	if (!m_impl->HasHover())
+		return;
+
+	for (auto& record : m_impl->records)
+	{
+		record.second.hovered = false;
+	}
+
+	m_impl->ApplyHighlight();
+	m_impl->appSignals.hoverChanged.Emit();
+}
+
 void Scene::SelectAt(double displayX, double displayY)
 {
+	// 未开启选择模式时左键不产生任何效果
+	if (m_impl->selectionMode == SelectionMode::None)
+		return;
+
 	// 第一级：坐标 → 渲染句柄。渲染器内部线性扫自己的 actor 表。
 	const std::optional<Render::RenderHandle> handle = m_impl->renderer.Pick(displayX, displayY);
 

@@ -24,8 +24,15 @@ CADPRACTICE_RENDER_NAMESPACE_BEGIN
 
 namespace
 {
-	/** @brief 选中态的高亮色 */
-	constexpr double HighlightColor[3]{ 1.0, 0.2, 0.2 };
+	/** @brief 各高亮档位的颜色 */
+	constexpr double SoftHighlightColor[3]{ 1.0, 0.75, 0.3 };
+	constexpr double StrongHighlightColor[3]{ 1.0, 0.2, 0.2 };
+
+	/** @brief 取档位对应的颜色 */
+	const double* ColorOf(Render::HighlightLevel level)
+	{
+		return level == Render::HighlightLevel::Strong ? StrongHighlightColor : SoftHighlightColor;
+	}
 }
 
 class Renderer::Impl
@@ -46,10 +53,7 @@ public:
 	};
 
 	vtkNew<vtkRenderer> renderer;
-
 	std::map<RenderHandle, RenderObject> renderObjects;
-
-	/** @brief 拾取器，内部另有一份 actor 映射，与 renderObjects 表在 AddShape / RemoveObject 里成对维护 */
 	vtkNew<IVtkTools_ShapePicker> picker;
 
 	RenderHandle nextHandle = 1;
@@ -153,23 +157,24 @@ std::optional<RenderHandle> Renderer::Pick(double displayX, double displayY) con
 	return std::nullopt;
 }
 
-void Renderer::SetHighlighted(const std::vector<RenderHandle>& handles)
+void Renderer::SetHighlighted(const std::map<RenderHandle, HighlightLevel>& levels)
 {
-	// 先整体恢复默认外观，再对集合内的对象高亮。
-	// 一次调用写完所有对象，结构上不可能出现"高亮集合与传入集合不一致"。
+	// 先整体恢复默认外观，再对表内的对象高亮。
+	// 一次调用写完所有对象，结构上不可能出现"高亮档位与传入表不一致"。
 	for (auto& entry : m_impl->renderObjects)
 	{
 		const double* color = entry.second.originalColor;
 		entry.second.actor->GetProperty()->SetColor(color[0], color[1], color[2]);
 	}
 
-	for (const RenderHandle handle : handles)
+	for (const auto& entry : levels)
 	{
-		const auto it = m_impl->renderObjects.find(handle);
+		const auto it = m_impl->renderObjects.find(entry.first);
 		if (it == m_impl->renderObjects.end())
 			continue;
 
-		it->second.actor->GetProperty()->SetColor(HighlightColor[0], HighlightColor[1], HighlightColor[2]);
+		const double* color = ColorOf(entry.second);
+		it->second.actor->GetProperty()->SetColor(color[0], color[1], color[2]);
 	}
 }
 

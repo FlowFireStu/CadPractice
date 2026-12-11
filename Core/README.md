@@ -111,7 +111,9 @@ class Entity
 | 信号 | 发出者 | 时机 |
 |---|---|---|
 | `entitiesChanged` | `Scene` | 增删实体或按原标识替换，批量操作只发一次 |
+| `selectionModeChanged` | `Scene` | 选择模式真的变化时 |
 | `selectionChanged` | `Scene` | 选中集合真的变化时 |
+| `hoverChanged` | `Scene` | 悬停目标真的变化时 |
 | `undoStateChanged` | `CommandStack` | 执行、撤销、重做之后 |
 
 三条约定：
@@ -127,6 +129,18 @@ class Entity
 选中态存在 `Scene::Impl::EntityRecord::selected`，是瞬时交互状态：不进 `Entity`、不进命令栈，删除实体随记录 erase 自动清除。
 
 `SelectAt` 一次命中一个实体并**累加**到已有选中项——连续点击多个实体即得多选，不需要额外的多选接口。点空白处不清除已有选中，清除由 `ClearSelection` 负责：两者是独立能力，`SelectAt` 不替调用方做决定。
+
+### 选择模式与悬停态
+
+选择模式是 `Scene::Impl::selectionMode`，取值见 `SelectionMode.h`：`None` / `Vertex` / `Edge` / `Face` / `Solid`，**互斥**，`None` 表示左键不产生任何效果。`SelectAt` 与 `HoverAt` 在 `None` 下都直接返回——模式判断放在这里而不是窗口层，是为了让"没开选择就选不中"由结构保证，而不是靠每个调用点自觉。
+
+**切换模式会清空选择与悬停**：粒度变了，旧的选择不再有意义。
+
+悬停态存在 `EntityRecord::hovered`，与 `selected` 并列。它同样**不另开容器**（`决策记录.md` §11.2）：删除实体随记录 erase 自动清除，撤销回填的新记录天然为 false。
+
+`HoverAt` 的判据是**「悬停目标是否改变」**，不是「鼠标移动了多远」。每次都拾取，目标变了才发信号——按位移阈值跳过拾取会让线、点这类细小目标永远悬停不上，因为它们的命中位移本来就小。贵的是重绘不是拾取，所以这个取舍成立。
+
+**选中与悬停都映射到 `Render::HighlightLevel`**，在 `Scene::Impl::ApplyHighlight` 里完成：选中是 `Strong`、悬停是 `Soft`，同一实体两者都占时按档位优先级取 `Strong`。`Scene` 是唯一知道"选中/悬停是什么业务概念"的地方，`Render` 只认识档位。
 
 ### 批量接口
 
@@ -217,7 +231,7 @@ Geometry::Placement PlacementAt(const Point3D& anchor)
 | 边界 | 说明 |
 |---|---|
 | 三类图元，线段与矩形归草图 | 长方体、圆柱、球由用户给尺寸与位置；线段与矩形不是几何体而是草图图元，业务层不提供创建入口，几何层的 `MakeLine` / `MakeRectangle` 保留备用，见 `docs/dev/规划.md` §2.7b |
-| 不能移动已有实体 | 形状不可原地修改，改位置要替换实体记录；需要时新增 `TransformCommand`，见 `docs/dev/规划.md` §2.7b |
+| 不能移动已有实体 | 形状不可原地修改，改位置要替换实体记录；需新增 `TransformCommand`，已列为 `docs/dev/规划.md` §2.7c，**排在布尔之前** |
 | 无隐藏/显示开关 | 显隐状态已在 `Entity` 中，尚无 UI 入口 |
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；已确认不需要稳定，见 `docs/dev/规划.md` §2.3 |
 | 渲染器可被多场景共享，但当前只用了一个 | 代码已按共享正确实现，见上文 |

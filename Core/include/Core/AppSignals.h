@@ -23,8 +23,14 @@ public:
 	/** @brief 实体集合发生变化：增删、批量增删、按原标识替换 */
 	Signal entitiesChanged;
 
+	/** @brief 选择模式发生变化 */
+	Signal selectionModeChanged;
+
 	/** @brief 选中集合发生变化 */
 	Signal selectionChanged;
+
+	/** @brief 悬停目标发生变化 */
+	Signal hoverChanged;
 
 	/** @brief 撤销或重做的可用性发生变化 */
 	Signal undoStateChanged;

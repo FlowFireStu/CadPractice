@@ -14,6 +14,7 @@
 #include "Core/EntityId.h"
 #include "Core/EntitySummary.h"
 #include "Core/GeometryData.h"
+#include "Core/SelectionMode.h"
 
 namespace Geometry
 {
@@ -97,6 +98,28 @@ public:
 	// ---- 交互与取景：不进撤销历史 ----
 
 	/**
+	 * @brief 设置选择模式，切换时放弃原有的选择与悬停
+	 * @param mode 选择模式，None 表示不响应选择
+	 */
+	void SetSelectionMode(SelectionMode mode);
+
+	/** @brief 取当前选择模式 */
+	SelectionMode GetSelectionMode() const;
+
+	/**
+	 * @brief 按屏幕坐标更新悬停目标
+	 *
+	 * 坐标为 display 坐标，原点在渲染视图左下角
+	 *
+	 * @param displayX 显示坐标横轴，单位像素
+	 * @param displayY 显示坐标纵轴，单位像素
+	 */
+	void HoverAt(double displayX, double displayY);
+
+	/** @brief 清除悬停目标 */
+	void ClearHover();
+
+	/**
 	 * @brief 按屏幕坐标选中实体，累加到已有选中项
 	 *
 	 * 坐标为 display 坐标，原点在渲染视图左下角
@@ -107,7 +130,7 @@ public:
 	void SelectAt(double displayX, double displayY);
 
 	/** @brief 清除选择 */
-	void CancelSelection();
+	void ClearSelection();
 
 	/** @brief 让相机适配当前全部可见实体 */
 	void FitView();

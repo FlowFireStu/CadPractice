@@ -5,6 +5,8 @@ add_library(View SHARED
 	include/View/ViewModule.h
 	include/View/RenderView.h
 	src/RenderView.cpp
+	src/SelectionStyle.cpp
+	src/SelectionStyle.h
 )
 
 target_include_directories(View PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

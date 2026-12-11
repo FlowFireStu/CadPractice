@@ -14,6 +14,7 @@
 #include "Core/CoreModule.h"
 #include "Core/EntityId.h"
 #include "Core/EntitySummary.h"
+#include "Core/SelectionMode.h"
 
 namespace Geometry
 {
@@ -91,6 +92,28 @@ public:
 
 	/** @brief 取当前实体数量 */
 	std::size_t GetEntityCount() const;
+
+	/**
+	 * @brief 设置选择模式
+	 * @param mode 选择模式，None 表示不响应选择
+	 */
+	void SetSelectionMode(SelectionMode mode);
+
+	/** @brief 取当前选择模式 */
+	SelectionMode GetSelectionMode() const;
+
+	/**
+	 * @brief 按屏幕坐标更新悬停目标
+	 *
+	 * 坐标为 display 坐标，原点在渲染视图左下角。
+	 *
+	 * @param displayX 显示坐标横轴，单位像素
+	 * @param displayY 显示坐标纵轴，单位像素
+	 */
+	void HoverAt(double displayX, double displayY);
+
+	/** @brief 清除悬停目标 */
+	void ClearHover();
 
 	/**
 	 * @brief 按屏幕坐标选中实体，累加到已有选中项

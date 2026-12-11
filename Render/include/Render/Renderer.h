@@ -5,10 +5,11 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
-#include <vector>
 
+#include "Render/HighlightLevel.h"
 #include "Render/RenderHandle.h"
 #include "Render/RenderModule.h"
 
@@ -63,11 +64,11 @@ public:
 	std::optional<RenderHandle> Pick(double displayX, double displayY) const;
 
 	/**
-	 * @brief 设置高亮的对象集合，不在集合中的对象恢复默认外观
+	 * @brief 设置对象的高亮档位，未列出的对象恢复默认外观
 	 *
-	 * @param handles 要高亮的句柄集合
+	 * @param levels 句柄到高亮档位的对应表
 	 */
-	void SetHighlighted(const std::vector<RenderHandle>& handles);
+	void SetHighlighted(const std::map<RenderHandle, HighlightLevel>& levels);
 
 	/** @brief 取当前持有的可渲染对象数量 */
 	std::size_t GetObjectCount() const;

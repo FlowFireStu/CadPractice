@@ -1,45 +1,52 @@
 #include "View/RenderView.h"
 
+#include <QCursor>
 #include <QVBoxLayout>
 
 #include <QVTKOpenGLNativeWidget.h>
 #include <vtkCallbackCommand.h>
 #include <vtkCommand.h>
 #include <vtkGenericOpenGLRenderWindow.h>
-#include <vtkInteractorStyleTrackballCamera.h>
+#include <vtkInteractorObserver.h>
 #include <vtkNew.h>
 #include <vtkObject.h>
-#include <vtkObjectFactory.h>
 #include <vtkRenderWindowInteractor.h>
 #include <vtkRenderer.h>
 #include <vtkSmartPointer.h>
 
 #include "Render/Renderer.h"
 #include "Render/detail/VtkRendererAccess.h"
+#include "SelectionStyle.h"
 
 CADPRACTICE_VIEW_NAMESPACE_BEGIN
 
 namespace
 {
-	/**
-	 * @brief 左键选择、右键旋转的交互样式
-	 *
-	 * 默认 trackball 的左键是旋转、右键是缩放，与点选冲突。
-	 * 这里把左键留空，右键复用基类的旋转按下/松开。
-	 * 松开必须成对调用基类 OnLeftButtonUp，否则旋转状态不会结束。
-	 */
-	class SelectionStyle : public vtkInteractorStyleTrackballCamera
+	/** @brief 取交互器的事件坐标，取不到时返回 false */
+	bool ReadEventPosition(vtkRenderWindowInteractor* interactor, double& displayX, double& displayY)
 	{
-	public:
-		vtkTypeMacro(SelectionStyle, vtkInteractorStyleTrackballCamera);
-		static SelectionStyle* New();
+		if (interactor == nullptr)
+			return false;
 
-		void OnLeftButtonDown() override {}
-		void OnRightButtonDown() override { vtkInteractorStyleTrackballCamera::OnLeftButtonDown(); }
-		void OnRightButtonUp() override { vtkInteractorStyleTrackballCamera::OnLeftButtonUp(); }
-	};
+		const int* position = interactor->GetEventPositions(0);
 
-	vtkStandardNewMacro(SelectionStyle);
+		if (position == nullptr)
+			return false;
+
+		displayX = position[0];
+		displayY = position[1];
+
+		return true;
+	}
+
+	/** @brief 取交互器上装着的交互样式，类型不符时为空 */
+	SelectionStyle* GetSelectionStyle(vtkRenderWindowInteractor* interactor)
+	{
+		if (interactor == nullptr)
+			return nullptr;
+
+		return SelectionStyle::SafeDownCast(interactor->GetInteractorStyle());
+	}
 }
 
 class RenderView::Impl
@@ -50,12 +57,20 @@ public:
 
 	/** @brief 引擎回调的静态入口：回调只接受 C 函数指针 */
 	static void OnLeftButtonPressed(vtkObject* caller, unsigned long event, void* clientData, void* callData);
+	static void OnMouseMove(vtkObject* caller, unsigned long event, void* clientData, void* callData);
+	static void OnLeave(vtkObject* caller, unsigned long event, void* clientData, void* callData);
 
 	RenderView* view = nullptr;
 	QVTKOpenGLNativeWidget* vtkWidget = nullptr;
 
 	vtkSmartPointer<vtkCallbackCommand> selectionObserver;
 	unsigned long observerTag = 0;
+
+	vtkSmartPointer<vtkCallbackCommand> moveObserver;
+	unsigned long moveObserverTag = 0;
+
+	vtkSmartPointer<vtkCallbackCommand> leaveObserver;
+	unsigned long leaveObserverTag = 0;
 };
 
 RenderView::Impl::Impl(RenderView* renderView, vtkRenderer* renderer)
@@ -68,8 +83,8 @@ RenderView::Impl::Impl(RenderView* renderView, vtkRenderer* renderer)
 	layout->setContentsMargins(0, 0, 0, 0);
 
 	vtkWidget = new QVTKOpenGLNativeWidget(view);
-	layout->addWidget(vtkWidget);
 	vtkWidget->setRenderWindow(renderWindow);
+	layout->addWidget(vtkWidget);
 
 	vtkRenderWindowInteractor* interactor = renderWindow->GetInteractor();
 
@@ -83,6 +98,16 @@ RenderView::Impl::Impl(RenderView* renderView, vtkRenderer* renderer)
 		selectionObserver->SetCallback(&Impl::OnLeftButtonPressed);
 		selectionObserver->SetClientData(this);
 		observerTag = interactor->AddObserver(vtkCommand::LeftButtonPressEvent, selectionObserver);
+
+		moveObserver = vtkSmartPointer<vtkCallbackCommand>::New();
+		moveObserver->SetCallback(&Impl::OnMouseMove);
+		moveObserver->SetClientData(this);
+		moveObserverTag = interactor->AddObserver(vtkCommand::MouseMoveEvent, moveObserver);
+
+		leaveObserver = vtkSmartPointer<vtkCallbackCommand>::New();
+		leaveObserver->SetCallback(&Impl::OnLeave);
+		leaveObserver->SetClientData(this);
+		leaveObserverTag = interactor->AddObserver(vtkCommand::LeaveEvent, leaveObserver);
 	}
 }
 
@@ -94,8 +119,17 @@ RenderView::Impl::~Impl()
 
 	vtkRenderWindowInteractor* interactor = vtkWidget->renderWindow()->GetInteractor();
 
-	if (interactor != nullptr && observerTag != 0)
+	if (interactor == nullptr)
+		return;
+
+	if (observerTag != 0)
 		interactor->RemoveObserver(observerTag);
+
+	if (moveObserverTag != 0)
+		interactor->RemoveObserver(moveObserverTag);
+
+	if (leaveObserverTag != 0)
+		interactor->RemoveObserver(leaveObserverTag);
 }
 
 void RenderView::Impl::OnLeftButtonPressed(vtkObject*, unsigned long, void* clientData, void*)
@@ -105,14 +139,47 @@ void RenderView::Impl::OnLeftButtonPressed(vtkObject*, unsigned long, void* clie
 	if (self == nullptr)
 		return;
 
-	vtkRenderWindowInteractor* interactor = self->vtkWidget->renderWindow()->GetInteractor();
+	double displayX = 0.0;
+	double displayY = 0.0;
 
-	if (interactor == nullptr)
+	if (!ReadEventPosition(self->vtkWidget->renderWindow()->GetInteractor(), displayX, displayY))
 		return;
 
-	const int* position = interactor->GetEventPositions(0);
+	self->view->leftButtonPressed(displayX, displayY);
+}
 
-	self->view->leftButtonPressed(position[0], position[1]);
+void RenderView::Impl::OnMouseMove(vtkObject*, unsigned long, void* clientData, void*)
+{
+	auto* self = static_cast<Impl*>(clientData);
+
+	if (self == nullptr)
+		return;
+
+	vtkRenderWindowInteractor* interactor = self->vtkWidget->renderWindow()->GetInteractor();
+
+	// 右键拖拽期间鼠标用于旋转视图，此时不报告移动：旋转中高亮会随视角乱跳
+	const SelectionStyle* style = GetSelectionStyle(interactor);
+
+	if (style == nullptr || style->IsRotating())
+		return;
+
+	double displayX = 0.0;
+	double displayY = 0.0;
+
+	if (!ReadEventPosition(interactor, displayX, displayY))
+		return;
+
+	self->view->mouseMoved(displayX, displayY);
+}
+
+void RenderView::Impl::OnLeave(vtkObject*, unsigned long, void* clientData, void*)
+{
+	auto* self = static_cast<Impl*>(clientData);
+
+	if (self == nullptr)
+		return;
+
+	self->view->mouseLeft();
 }
 
 RenderView::RenderView(const Render::Renderer& renderer, QWidget* parent)
@@ -126,6 +193,11 @@ RenderView::~RenderView() = default;
 void RenderView::Render()
 {
 	m_impl->vtkWidget->renderWindow()->Render();
+}
+
+void RenderView::SetCursorShape(Qt::CursorShape shape)
+{
+	m_impl->vtkWidget->setCursor(shape);
 }
 
 void RenderView::InstallKeyEventFilter(QObject* filter)

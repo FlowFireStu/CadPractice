@@ -10,6 +10,7 @@ find_package(OpenCASCADE REQUIRED COMPONENTS
 
 add_library(Render SHARED
 	include/Render/RenderModule.h
+	include/Render/HighlightLevel.h
 	include/Render/RenderHandle.h
 	include/Render/Renderer.h
 	include/Render/detail/VtkRendererAccess.h

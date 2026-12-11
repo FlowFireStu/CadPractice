@@ -55,9 +55,21 @@
     <addaction name="actionCancelSelection"/>
     <addaction name="actionRemoveSelected"/>
    </widget>
+   <widget class="QMenu" name="menuSelect">
+    <property name="title">
+     <string>选择</string>
+    </property>
+    <addaction name="actionSelectVertex"/>
+    <addaction name="actionSelectEdge"/>
+    <addaction name="actionSelectFace"/>
+    <addaction name="actionSelectSolid"/>
+    <addaction name="separator"/>
+    <addaction name="actionExitSelectionMode"/>
+   </widget>
    <addaction name="menuFile"/>
    <addaction name="menuGeometry"/>
    <addaction name="menuEdit"/>
+   <addaction name="menuSelect"/>
   </widget>
   <widget class="QStatusBar" name="statusBar"/>
   <action name="actionOpenFile">
@@ -124,6 +136,43 @@
    </property>
    <property name="shortcut">
     <string>Del</string>
+   </property>
+  </action>
+  <action name="actionSelectVertex">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>选择点</string>
+   </property>
+  </action>
+  <action name="actionSelectEdge">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>选择线</string>
+   </property>
+  </action>
+  <action name="actionSelectFace">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>选择面</string>
+   </property>
+  </action>
+  <action name="actionSelectSolid">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>选择体</string>
+   </property>
+  </action>
+  <action name="actionExitSelectionMode">
+   <property name="text">
+    <string>退出选择模式</string>
    </property>
   </action>
  </widget>

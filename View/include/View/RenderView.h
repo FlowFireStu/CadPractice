@@ -45,6 +45,12 @@ public:
 	void Render();
 
 	/**
+	 * @brief 设置渲染控件上的鼠标光标形状
+	 * @param shape 光标形状
+	 */
+	void SetCursorShape(Qt::CursorShape shape);
+
+	/**
 	 * @brief 把事件过滤器装到内部渲染控件上
 	 *
 	 * 按键只投递给有焦点的控件，且渲染控件自行处理 event()、不会把按键冒泡到窗口，
@@ -64,6 +70,20 @@ signals:
 	 * @param displayY 显示坐标纵轴，单位像素
 	 */
 	void leftButtonPressed(double displayX, double displayY);
+
+	/**
+	 * @brief 鼠标在渲染区内移动
+	 *
+	 * 坐标为 display 坐标，原点在渲染窗口左下角。
+	 * 右键拖拽期间不发本信号：此时鼠标用于旋转视图，不指向选择目标。
+	 *
+	 * @param displayX 显示坐标横轴，单位像素
+	 * @param displayY 显示坐标纵轴，单位像素
+	 */
+	void mouseMoved(double displayX, double displayY);
+
+	/** @brief 鼠标离开渲染区 */
+	void mouseLeft();
 
 private:
 	class Impl;

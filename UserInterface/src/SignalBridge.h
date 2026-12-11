@@ -44,6 +44,12 @@ signals:
 	/** @brief 实体集合发生变化 */
 	void entitiesChanged();
 
+	/** @brief 选择模式发生变化 */
+	void selectionModeChanged();
+
+	/** @brief 悬停目标发生变化 */
+	void hoverChanged();
+
 	/** @brief 选中集合发生变化 */
 	void selectionChanged();
 
@@ -53,6 +59,8 @@ signals:
 private:
 	Core::AppSignals& m_appSignals;
 	Core::Signal::ConnectionId m_entitiesId = 0;
+	Core::Signal::ConnectionId m_selectionModeId = 0;
+	Core::Signal::ConnectionId m_hoverId = 0;
 	Core::Signal::ConnectionId m_selectionId = 0;
 	Core::Signal::ConnectionId m_undoStateId = 0;
 };
