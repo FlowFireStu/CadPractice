@@ -28,13 +28,15 @@ target_link_libraries(Render PRIVATE
 )
 
 # 向运行时聚合目标登记本模块及其第三方库，供 EXE 收集 DLL
-target_link_libraries(CadPracticeRuntime INTERFACE
-	Render
-	VTK::RenderingCore
-	VTK::RenderingOpenGL2
-	VTK::InteractionStyle
-	TKIVtk
-)
+if(COMMAND cadpractice_register_runtime)
+	cadpractice_register_runtime(
+		Render
+		VTK::RenderingCore
+		VTK::RenderingOpenGL2
+		VTK::InteractionStyle
+		TKIVtk
+	)
+endif()
 
 # TKService 静态导入 freetype.dll，但它没有导入库，TARGET_RUNTIME_DLLS 收集不到，只能显式拷贝。
 # 路径从 OCCT 安装位置推导；Debug 版在 bind/，其余配置在 bin/。

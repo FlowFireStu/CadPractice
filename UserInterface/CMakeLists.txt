@@ -24,9 +24,11 @@ target_link_libraries(UserInterface PRIVATE
 )
 
 # 向运行时聚合目标登记本模块及其第三方库，供 EXE 收集 DLL
-target_link_libraries(CadPracticeRuntime INTERFACE
-	UserInterface
-	Qt6::Widgets
-)
+if(COMMAND cadpractice_register_runtime)
+	cadpractice_register_runtime(
+		UserInterface
+		Qt6::Widgets
+	)
+endif()
 
 set_target_properties(UserInterface PROPERTIES AUTOMOC ON AUTOUIC ON)

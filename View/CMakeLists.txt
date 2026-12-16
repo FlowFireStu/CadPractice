@@ -19,12 +19,14 @@ target_link_libraries(View PRIVATE
 )
 
 # 向运行时聚合目标登记本模块及其第三方库，供 EXE 收集 DLL
-target_link_libraries(CadPracticeRuntime INTERFACE
-	View
-	Qt6::Widgets
-	VTK::GUISupportQt
-	VTK::InteractionStyle
-)
+if(COMMAND cadpractice_register_runtime)
+	cadpractice_register_runtime(
+		View
+		Qt6::Widgets
+		VTK::GUISupportQt
+		VTK::InteractionStyle
+	)
+endif()
 
 # 本模块有 Q_OBJECT 与虚函数重写
 set_target_properties(View PROPERTIES AUTOMOC ON)

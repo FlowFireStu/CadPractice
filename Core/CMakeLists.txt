@@ -32,4 +32,6 @@ target_link_libraries(Core PRIVATE
 )
 
 # 向运行时聚合目标登记本模块（无第三方依赖），供 EXE 收集 DLL
-target_link_libraries(CadPracticeRuntime INTERFACE Core)
+if(COMMAND cadpractice_register_runtime)
+	cadpractice_register_runtime(Core)
+endif()

@@ -43,11 +43,13 @@ target_link_libraries(Geometry PRIVATE
 )
 
 # 向运行时聚合目标登记本模块及其第三方库，供 EXE 收集 DLL
-target_link_libraries(CadPracticeRuntime INTERFACE
-	Geometry
-	TKPrim
-	TKTopAlgo
-	TKDESTEP
-	TKDEIGES
-	TKXSBase
-)
+if(COMMAND cadpractice_register_runtime)
+	cadpractice_register_runtime(
+		Geometry
+		TKPrim
+		TKTopAlgo
+		TKDESTEP
+		TKDEIGES
+		TKXSBase
+	)
+endif()
