@@ -1,0 +1,330 @@
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "Core/AppSignals.h"
+#include "Core/Scene.h"
+#include "Core/SceneEditor.h"
+#include "Core/Signal.h"
+#include "Geometry/Direction.h"
+#include "Geometry/Placement.h"
+#include "Geometry/Point.h"
+#include "Geometry/PrimitiveFactory.h"
+#include "Geometry/Shape.h"
+#include "Render/Renderer.h"
+
+namespace
+{
+	void CheckCounts(const Core::Scene& scene, const Render::Renderer& renderer, std::size_t expected, const std::string& what)
+	{
+		CHECK_MESSAGE(scene.GetEntityCount() == expected, (what + "：实体数应为 " + std::to_string(expected) + "，实为 " + std::to_string(scene.GetEntityCount())));
+		CHECK_MESSAGE(renderer.GetObjectCount() == expected, (what + "：渲染对象数应为 " + std::to_string(expected) + "，实为 " + std::to_string(renderer.GetObjectCount())));
+	}
+
+	Geometry::Placement UnitPlacement()
+	{
+		return Geometry::Placement(
+			Geometry::Point{ 0.0, 0.0, 0.0 },
+			Geometry::Direction(0.0, 0.0, 1.0),
+			Geometry::Direction(1.0, 0.0, 0.0));
+	}
+
+	Core::EntityId AddTestBox(Core::SceneEditor& editor, double offsetX = 0.0)
+	{
+		const Core::Point3D anchor{ offsetX, 0.0, 0.0 };
+		const Core::Size3D size{ 100.0, 100.0, 100.0 };
+
+		return editor.AddBox(anchor, size);
+	}
+}
+
+TEST_CASE("Scene.CountsTrackThroughUndoRedo")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	CheckCounts(scene, renderer, 0, "初始状态");
+
+	AddTestBox(sceneEditor);
+	CheckCounts(scene, renderer, 1, "添加一个长方体后");
+
+	sceneEditor.Undo();
+	CheckCounts(scene, renderer, 0, "撤销后");
+
+	sceneEditor.Redo();
+	CheckCounts(scene, renderer, 1, "重做后");
+}
+
+TEST_CASE("Scene.TenRoundsSymmetric")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	for (int i = 0; i < 3; ++i)
+	{
+		AddTestBox(sceneEditor);
+	}
+
+	CheckCounts(scene, renderer, 3, "添加三个后");
+
+	for (int round = 0; round < 10; ++round)
+	{
+		for (int i = 0; i < 3; ++i)
+		{
+			sceneEditor.Undo();
+		}
+
+		CheckCounts(scene, renderer, 0, "第 " + std::to_string(round) + " 轮撤销到底后");
+
+		for (int i = 0; i < 3; ++i)
+		{
+			sceneEditor.Redo();
+		}
+
+		CheckCounts(scene, renderer, 3, "第 " + std::to_string(round) + " 轮重做到底后");
+	}
+}
+
+TEST_CASE("Scene.UndoRestoresSameId")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	AddTestBox(sceneEditor);
+	AddTestBox(sceneEditor);
+
+	const std::vector<Core::EntityId> before = scene.GetEntityIds();
+	REQUIRE(before.size() == 2);
+
+	// 拾取需要窗口，改用清空。
+	sceneEditor.RemoveAll();
+
+	CHECK(scene.GetEntityCount() == 0);
+
+	sceneEditor.Undo();
+
+	const std::vector<Core::EntityId> after = scene.GetEntityIds();
+	CHECK(after.size() == 2);
+	CHECK(after == before);
+	CheckCounts(scene, renderer, 2, "撤销删除后");
+}
+
+TEST_CASE("Scene.ClearAllUndo")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	for (int i = 0; i < 4; ++i)
+	{
+		AddTestBox(sceneEditor);
+	}
+
+	const std::vector<Core::EntityId> before = scene.GetEntityIds();
+
+	sceneEditor.RemoveAll();
+	CheckCounts(scene, renderer, 0, "清空后");
+
+	sceneEditor.Undo();
+	CHECK(scene.GetEntityIds() == before);
+	CheckCounts(scene, renderer, 4, "撤销清空后");
+}
+
+TEST_CASE("Scene.DestructionLeavesNoGhost")
+{
+	Render::Renderer renderer;
+
+	{
+		Core::AppSignals appSignals;
+		Core::Scene scene(renderer, appSignals);
+		Core::SceneEditor sceneEditor(scene, appSignals);
+
+		for (int i = 0; i < 3; ++i)
+		{
+			AddTestBox(sceneEditor);
+		}
+
+		CheckCounts(scene, renderer, 3, "场景存活时");
+	}
+
+	CHECK_MESSAGE(renderer.GetObjectCount() == 0, ("场景销毁后渲染器不应有残留对象，实为 " + std::to_string(renderer.GetObjectCount())));
+}
+
+TEST_CASE("Scene.AllPrimitivesConstruct")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	AddTestBox(sceneEditor);
+	sceneEditor.AddCylinder(Core::Point3D{}, 50.0, 100.0);
+	sceneEditor.AddSphere(Core::Point3D{ 0.0, 0.0, 50.0 }, 50.0);
+
+	CheckCounts(scene, renderer, 3, "三类图元各添加一次后");
+}
+
+TEST_CASE("Scene.CreationUsesCallerParameters")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	AddTestBox(sceneEditor);
+	AddTestBox(sceneEditor);
+	AddTestBox(sceneEditor);
+
+	CheckCounts(scene, renderer, 3, "同位置重复创建三个长方体后");
+
+	sceneEditor.RemoveAll();
+	CHECK(scene.GetEntityCount() == 0);
+
+	const Core::EntityId fresh = AddTestBox(sceneEditor, 500.0);
+	CHECK_MESSAGE(fresh != 0, "清空后仍能新增");
+	CHECK(scene.GetEntityCount() == 1);
+}
+
+TEST_CASE("Scene.DegenerateCreationRejected")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::Point3D origin;
+	const Core::Size3D zeroSize{ 0.0, 100.0, 100.0 };
+	const Core::Size3D negativeSize{ -10.0, 100.0, 100.0 };
+
+	CHECK_MESSAGE(sceneEditor.AddBox(origin, zeroSize) == 0, "零尺寸长方体应返回空标识");
+	CHECK_MESSAGE(sceneEditor.AddBox(origin, negativeSize) == 0, "负尺寸长方体应返回空标识");
+	CHECK_MESSAGE(sceneEditor.AddCylinder(origin, 0.0, 100.0) == 0, "零半径圆柱应返回空标识");
+	CHECK_MESSAGE(sceneEditor.AddCylinder(origin, 50.0, 0.0) == 0, "零高度圆柱应返回空标识");
+	CHECK_MESSAGE(sceneEditor.AddSphere(origin, 0.0) == 0, "零半径球应返回空标识");
+	CHECK_MESSAGE(sceneEditor.AddSphere(origin, -5.0) == 0, "负半径球应返回空标识");
+
+	CheckCounts(scene, renderer, 0, "全部退化参数之后");
+
+	CHECK_MESSAGE(!sceneEditor.CanUndo(), "退化参数不应产生撤销步");
+}
+
+TEST_CASE("Scene.SignalsFireOnRealChangesOnly")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	int entityChanges = 0;
+	int selectionChanges = 0;
+	int undoChanges = 0;
+
+	appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
+	appSignals.selectionChanged.Connect([&selectionChanges] { ++selectionChanges; });
+	appSignals.undoStateChanged.Connect([&undoChanges] { ++undoChanges; });
+
+	scene.ClearSelection();
+	CHECK_MESSAGE(selectionChanges == 0, "无选中时清空选择不应发选中信号");
+
+	AddTestBox(sceneEditor);
+	CHECK_MESSAGE(entityChanges == 1, ("添加一个实体应发一次实体变化信号，实为 " + std::to_string(entityChanges)));
+	CHECK_MESSAGE(undoChanges == 1, ("执行一条命令应发一次撤销状态信号，实为 " + std::to_string(undoChanges)));
+
+	// 拾取需要窗口，只验证批量接口的信号次数。
+	for (int i = 0; i < 3; ++i)
+	{
+		AddTestBox(sceneEditor);
+	}
+
+	CHECK_MESSAGE(entityChanges == 4, ("再添加三个应累计四次实体变化信号，实为 " + std::to_string(entityChanges)));
+
+	const std::vector<Core::EntityId> ids = scene.GetEntityIds();
+	REQUIRE(ids.size() == 4);
+
+	const int before = entityChanges;
+	sceneEditor.RemoveAll();
+	CHECK_MESSAGE(entityChanges == before + 1, ("批量删除只应发一次实体变化信号，实为 " + std::to_string(entityChanges - before)));
+	CHECK(scene.GetEntityCount() == 0);
+
+	const int beforeUndo = entityChanges;
+	sceneEditor.Undo();
+	CHECK_MESSAGE(entityChanges == beforeUndo + 1, ("批量回填只应发一次实体变化信号，实为 " + std::to_string(entityChanges - beforeUndo)));
+	CHECK(scene.GetEntityIds() == ids);
+
+	const Core::Signal::ConnectionId id = appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
+	appSignals.entitiesChanged.Disconnect(id);
+
+	const int beforeDetached = entityChanges;
+	AddTestBox(sceneEditor);
+	CHECK_MESSAGE(entityChanges == beforeDetached + 1, "断开后不该重复计数");
+}
+
+TEST_CASE("Scene.NoOpCommandNotPushed")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	AddTestBox(sceneEditor);
+
+	sceneEditor.Undo();
+	CHECK(!sceneEditor.CanUndo());
+	CHECK(sceneEditor.CanRedo());
+
+	sceneEditor.RemoveAll();
+	CHECK(!sceneEditor.CanUndo());
+	CHECK(sceneEditor.CanRedo());
+
+	sceneEditor.Redo();
+	CHECK(scene.GetEntityCount() == 1);
+
+	sceneEditor.RemoveAll();
+	CHECK(scene.GetEntityCount() == 0);
+
+	sceneEditor.RemoveAll();
+
+	sceneEditor.Undo();
+	CHECK(scene.GetEntityCount() == 1);
+}
+
+TEST_CASE("Scene.AddShapesBatch")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+
+	int entityChanges = 0;
+	appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
+
+	const std::vector<Geometry::Shape> shapes{
+		Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0),
+		Geometry::MakeSphere(Geometry::Point{ 0.0, 0.0, 0.0 }, 5.0),
+		Geometry::MakeCylinder(UnitPlacement(), 3.0, 8.0),
+	};
+
+	const std::vector<Core::EntityId> ids = scene.AddShapes(shapes);
+
+	REQUIRE(ids.size() == shapes.size());
+	CHECK_MESSAGE(entityChanges == 1, ("批量加入只应发一次实体变化信号，实为 " + std::to_string(entityChanges)));
+	CheckCounts(scene, renderer, 3, "批量加入三个形状后");
+
+	const Core::EntityId next = scene.AddShape(Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0));
+	CHECK(next > ids.back());
+	CheckCounts(scene, renderer, 4, "再单个加入一个后");
+
+	const int beforeEmpty = entityChanges;
+	const std::vector<Core::EntityId> none = scene.AddShapes({});
+	CHECK(none.empty());
+	CHECK(entityChanges == beforeEmpty);
+	CheckCounts(scene, renderer, 4, "空入参后");
+}
