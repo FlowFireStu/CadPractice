@@ -5,6 +5,7 @@
       "name": "Windows-base",
       "hidden": true,
       "binaryDir": "${sourceDir}/build",
+      "installDir": "${sourceDir}/install/${presetName}",
       "generator": "Visual Studio 18 2026",
       "architecture": {
         "value": "x64",
@@ -35,7 +36,7 @@
   ],
   "vendor": {
     "qt-project.org/Presets": {
-      "checksum": "nLxTwg+BCRtwtM2FxaPkJGiZ3Bw="
+      "checksum": "U6HtZfy1qkYM1ZlvPabMMdNRVUs="
     }
   }
 }
