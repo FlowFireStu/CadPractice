@@ -36,11 +36,11 @@
 
 `RenderHandle` 是 `std::uint64_t` 的类型别名，提供语义命名与可搜索性，不提供类型隔离。
 
-内部用 `std::map<RenderHandle, vtkSmartPointer<vtkActor>>` 持有，句柄即键，查找与移除都是对数时间。规模上万个对象时应换成 `unordered_map`。
+内部用 `std::map<RenderHandle, RenderObject>` 持有，句柄即键，查找与移除都是对数时间。规模上万个对象时应换成 `unordered_map`。
 
-### 只持有 actor 就够了
+### 基础显示只显式持有 actor
 
-渲染对象表里只存 `vtkActor`，转换链的其余环节**不需要显式持有**，由引用计数保活：
+渲染对象表只显式持有基础 `vtkActor`（以及高亮层的 filter / actor），转换链的其余环节**不需要显式持有**，由引用计数保活：
 
 | 环节 | 保活机制 |
 |---|---|
@@ -48,7 +48,7 @@
 | mapper 持有数据源 | 输入连接的执行体持有 producer 的智能指针 |
 | 数据源持有引擎形状包装 | `IVtkTools_ShapeDataSource::myOccShape` 成员 |
 
-转换链的其余环节由 VTK/OCCT 的公开契约保活，渲染对象表只存 actor。
+转换链的其余环节由 VTK/OCCT 的公开契约保活。子形状高亮层额外存一个 `IVtkTools_SubPolyDataFilter` 指针，只为调用 `SetData` 修改筛选集合；它的 mapper 仍由 actor 持有，不必显式保存。
 
 ### 引擎访问口是受控泄漏点
 
@@ -68,15 +68,21 @@
 
 拾取器内部另有一份 `actor → 可选对象` 映射，与本模块的 `renderObjects` 表无法物理合并（第三方库内部结构不可见）。两处的登记与注销**只能在 `AddShape` / `RemoveObject` 里成对完成**，这是本模块唯一需要人工保证同步的地方。
 
+### 拾取粒度与子形状标识
+
+`Pick(x, y, mode)` 的 `mode` 取 `Solid` / `Face` / `Edge` / `Vertex`，每次调用前把拾取器设为只启用对应模式，不在本模块保存当前模式。`Solid` 返回整个对象（`subShape` 为空），其余粒度返回 `SubShapeId`。`SubShapeId` 只在所属顶层形状内唯一，必须与 `RenderHandle` 一起才能确定一个子形状。
+
 ### 高亮只表达视觉强度，不表达业务语义
 
-`SetHighlighted` 接受一张「句柄 → `HighlightLevel`」的表，未列出的对象恢复默认外观。
+`SetHighlighted` 接受一张「`RenderTarget` → `HighlightLevel`」的表，未列出的目标恢复默认外观。`RenderTarget` 是句柄 + 可选子形状：子形状为空表示整个对象，有值表示该对象上的子形状。
 
-`HighlightLevel` 只有 `Soft` / `Strong` 两档，**越靠后的档位优先级越高**：同一对象同时属于多档时取最靠后的那个。本模块不知道"选中"或"悬停"是什么——把业务状态翻译成档位是 `Scene` 的事（`Scene.cpp` 的 `ApplyHighlight`）。
+`HighlightLevel` 只有 `Soft` / `Strong` 两档；同一目标在表里只出现一次，由 `Scene` 决定取哪一档（选中优先于悬停）。本模块不知道"选中"或"悬停"是什么——把业务状态翻译成档位是 `Scene` 的事（`Scene.cpp` 的 `ApplyHighlight`）。
 
 档位对应的具体颜色是本模块的实现细节，定义在 `Renderer.cpp` 的匿名命名空间里，**不是接口契约**。改颜色不该影响任何调用方。
 
-一次调用写完所有对象：先整体恢复默认，再按表施加档位，结构上不可能出现"档位与实际外观不一致"。
+子形状高亮由每个对象按档位各一个默认隐藏的 overlay actor 显示（当前为 `Soft` / `Strong` 两档），只显示被 `IVtkTools_SubPolyDataFilter` 筛选出的子形状，不参与拾取；整体高亮仍改基础 actor 颜色。一次调用写完所有目标：先整体恢复默认，再按表施加档位，结构上不可能出现"档位与实际外观不一致"。
+
+两个实现注意点：overlay 与基础层共面，必须启用 `vtkMapper` 的 polygon offset，并为面、线、点分别设置相对偏移，否则原色会盖住高亮；`IVtkTools_SubPolyDataFilter::SetData` / `Clear` 不调用 `Modified()`，每次改变筛选集合后必须手动 `Modified()`，否则 VTK 管线会复用旧输出。
 
 ## 构建注意
 
@@ -94,8 +100,6 @@
 
 | 边界 | 说明 |
 |---|---|
-| 拾取只支持整体选择 | 只开了 `SM_Shape`。面/边/顶点选择需要另插 `IVtkTools_SubPolyDataFilter`，见 `docs/dev/规划.md` §2.4 |
-| 高亮只改颜色 | `SetHighlighted` 只改 actor 颜色，不做线宽、描边等效果 |
-| 高亮只有整体粒度 | 只能整对象高亮。面/边级高亮需要另插 `IVtkTools_SubPolyDataFilter`，见 `docs/dev/规划.md` §2.4 |
+| 高亮只改颜色、线宽与点大小 | `SetHighlighted` 不做描边等其他效果 |
 | 句柄在移除后作废 | 重新添加会得到新句柄。这是刻意保留的语义：本项目已确认不需要句柄稳定，见 `docs/dev/规划.md` §2.3 |
 | 无"清空全部对象"的入口 | 渲染器可被多场景共享，清空会误删别人的渲染对象，因此不提供该操作 |

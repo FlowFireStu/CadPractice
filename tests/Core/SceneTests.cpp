@@ -1,4 +1,6 @@
 #include <cstddef>
+#include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,6 +15,7 @@
 #include "Geometry/Point.h"
 #include "Geometry/PrimitiveFactory.h"
 #include "Geometry/Shape.h"
+#include "Render/RenderTarget.h"
 #include "Render/Renderer.h"
 
 namespace
@@ -327,4 +330,23 @@ TEST_CASE("Scene.AddShapesBatch")
 	CHECK(none.empty());
 	CHECK(entityChanges == beforeEmpty);
 	CheckCounts(scene, renderer, 4, "空入参后");
+}
+
+TEST_CASE("Render.RenderTargetIsUniqueKey")
+{
+	const Render::RenderTarget whole{ Render::RenderHandle{ 1 }, std::nullopt };
+	const Render::RenderTarget face{ Render::RenderHandle{ 1 }, Render::SubShapeId{ 7 } };
+	const Render::RenderTarget otherHandle{ Render::RenderHandle{ 2 }, std::nullopt };
+
+	CHECK(whole == Render::RenderTarget{ Render::RenderHandle{ 1 }, std::nullopt });
+	CHECK(!(whole == face));
+	CHECK(whole < face);
+	CHECK(face < otherHandle);
+
+	std::map<Render::RenderTarget, int> levels;
+	levels[whole] = 1;
+	levels[face] = 2;
+	levels[whole] = 3;
+	CHECK(levels.size() == 2);
+	CHECK(levels.at(whole) == 3);
 }

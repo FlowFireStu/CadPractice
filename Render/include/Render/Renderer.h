@@ -10,8 +10,10 @@
 #include <optional>
 
 #include "Render/HighlightLevel.h"
+#include "Render/PickMode.h"
 #include "Render/RenderHandle.h"
 #include "Render/RenderModule.h"
+#include "Render/RenderTarget.h"
 
 namespace Geometry
 {
@@ -52,23 +54,24 @@ public:
 	bool RemoveObject(RenderHandle handle);
 
 	/**
-	 * @brief 按屏幕坐标拾取一个可渲染对象
+	 * @brief 按屏幕坐标拾取一个渲染目标
 	 *
 	 * 坐标为 display 坐标，原点在渲染窗口左下角。
 	 * 只看最靠近视点的那个。
 	 *
 	 * @param displayX 显示坐标横轴，单位像素
 	 * @param displayY 显示坐标纵轴，单位像素
-	 * @return 命中为句柄，未命中为空
+	 * @param mode 拾取粒度
+	 * @return 命中为目标（整体或子形状），未命中为空
 	 */
-	std::optional<RenderHandle> Pick(double displayX, double displayY) const;
+	std::optional<RenderTarget> Pick(double displayX, double displayY, PickMode mode) const;
 
 	/**
-	 * @brief 设置对象的高亮档位，未列出的对象恢复默认外观
+	 * @brief 设置渲染目标的高亮档位，未列出的目标恢复默认外观
 	 *
-	 * @param levels 句柄到高亮档位的对应表
+	 * @param levels 渲染目标到高亮档位的对应表
 	 */
-	void SetHighlighted(const std::map<RenderHandle, HighlightLevel>& levels);
+	void SetHighlighted(const std::map<RenderTarget, HighlightLevel>& levels);
 
 	/** @brief 取当前持有的可渲染对象数量 */
 	std::size_t GetObjectCount() const;

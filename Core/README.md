@@ -65,6 +65,8 @@ struct EntityRecord                        // Scene::Impl 内部
 {
 	std::unique_ptr<Entity> entity;         // 业务状态
 	std::optional<Render::RenderHandle> handle;  // 当前挂载，无值 = 未显示
+	std::set<std::optional<Render::SubShapeId>> selected;  // 选中目标，空 = 整个实体
+	std::set<std::optional<Render::SubShapeId>> hovered;   // 悬停目标，至多一个
 };
 std::map<EntityId, EntityRecord> records;
 
@@ -126,7 +128,7 @@ class Entity
 
 ### 选中态
 
-选中态存在 `Scene::Impl::EntityRecord::selected`，是瞬时交互状态：不进 `Entity`、不进命令栈，删除实体随记录 erase 自动清除。
+选中态存在 `Scene::Impl::EntityRecord::selected`，是瞬时交互状态：不进 `Entity`、不进命令栈，删除实体随记录 erase 自动清除。元素类型是 `std::optional<Render::SubShapeId>`：空表示整个实体，有值表示该实体上的一个子形状；句柄由 `EntityRecord::handle` 提供，不在元素里重复。
 
 `SelectAt` 一次命中一个实体并**累加**到已有选中项——连续点击多个实体即得多选，不需要额外的多选接口。点空白处不清除已有选中，清除由 `ClearSelection` 负责：两者是独立能力，`SelectAt` 不替调用方做决定。
 
@@ -134,13 +136,13 @@ class Entity
 
 选择模式是 `Scene::Impl::selectionMode`，取值见 `SelectionMode.h`：`None` / `Vertex` / `Edge` / `Face` / `Solid`，**互斥**，`None` 表示左键不产生任何效果。`SelectAt` 与 `HoverAt` 在 `None` 下都直接返回——模式判断放在这里而不是窗口层，是为了让"没开选择就选不中"由结构保证，而不是靠每个调用点自觉。
 
-**切换模式会清空选择与悬停**：粒度变了，旧的选择不再有意义。
+**在四种选择粒度之间切换时保留已选中的目标**，只清空悬停预览：悬停只表示当前鼠标下的预览，换模式后已经无意义。**退出选择模式（切到 `None`）仍清空选中与悬停**，保持"退出即不选了"的既有语义。
 
-悬停态存在 `EntityRecord::hovered`，与 `selected` 并列。它同样**不另开容器**（`决策记录.md` §11.2）：删除实体随记录 erase 自动清除，撤销回填的新记录天然为 false。
+悬停态存在 `EntityRecord::hovered`，与 `selected` 并列，同样至多一个元素。它同样**不另开容器**（`决策记录.md` §11.2）：删除实体随记录 erase 自动清除，撤销回填的新记录天然为空。
 
 `HoverAt` 的判据是**「悬停目标是否改变」**，不是「鼠标移动了多远」。每次都拾取，目标变了才发信号——按位移阈值跳过拾取会让线、点这类细小目标永远悬停不上，因为它们的命中位移本来就小。贵的是重绘不是拾取，所以这个取舍成立。
 
-**选中与悬停都映射到 `Render::HighlightLevel`**，在 `Scene::Impl::ApplyHighlight` 里完成：选中是 `Strong`、悬停是 `Soft`，同一实体两者都占时按档位优先级取 `Strong`。`Scene` 是唯一知道"选中/悬停是什么业务概念"的地方，`Render` 只认识档位。
+**选中与悬停都映射到 `Render::HighlightLevel`**，在 `Scene::Impl::ApplyHighlight` 里完成：以 `Render::RenderTarget`（句柄 + 可选子形状）为键建表，每个目标只出现一次；选中是 `Strong`、悬停是 `Soft`，同一目标两者都占时保留 `Strong`。`Scene` 是唯一知道"选中/悬停是什么业务概念"的地方，`Render` 只认识档位。
 
 ### 批量接口
 

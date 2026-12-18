@@ -11,7 +11,6 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 /**
  * @brief 选择模式
  *
- * 描述"用户此刻想选中什么粒度"，与拾取实现无关。
  * 同一时刻只能处于一种模式：`None` 表示不响应选择。
  */
 enum class SelectionMode
