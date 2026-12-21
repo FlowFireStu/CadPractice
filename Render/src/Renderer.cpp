@@ -83,6 +83,24 @@ namespace
 		picker->SetSelectionMode(SM_Vertex, false);
 		picker->SetSelectionMode(ToVtkSelectionMode(mode), true);
 	}
+
+	/** @brief 把渲染对象句柄转成引擎的顶层形状 id */
+	IVtk_IdType ToVtkShapeId(Render::RenderHandle handle)
+	{
+		return static_cast<IVtk_IdType>(handle);
+	}
+
+	/** @brief 引擎的子形状标识转成对外的子形状标识 */
+	Render::SubShapeId ToSubShapeId(IVtk_IdType id)
+	{
+		return static_cast<Render::SubShapeId>(id);
+	}
+
+	/** @brief 对外的子形状标识转回引擎的子形状标识 */
+	IVtk_IdType ToVtkSubShapeId(Render::SubShapeId id)
+	{
+		return static_cast<IVtk_IdType>(id);
+	}
 }
 
 class Renderer::Impl
@@ -115,8 +133,55 @@ public:
 		std::map<HighlightLevel, HighlightLayer> highlightLayers;
 	};
 
-	/** @brief 创建一个默认隐藏的子形状高亮层 */
+	/** @brief 按对象、按档位分组的子形状标识 */
+	using SubShapeGroups = std::map<RenderHandle, std::map<HighlightLevel, NCollection_List<IVtk_IdType>>>;
+
+	/**
+	 * @brief 创建基础 actor 与各档位高亮层，并绑定拾取所需的形状来源
+	 * @param shapeSource 形状数据源，同时作为高亮层的输入
+	 */
+	RenderObject CreateRenderObject(IVtkTools_ShapeDataSource* shapeSource);
+
+	/** @brief 创建一个筛选集合为空的子形状高亮层 */
 	HighlightLayer CreateHighlightLayer(IVtkTools_ShapeDataSource* shapeSource, HighlightLevel level);
+
+	/**
+	 * @brief 拾取屏幕坐标下的 actor
+	 * @param displayX 显示坐标横轴，单位像素
+	 * @param displayY 显示坐标纵轴，单位像素
+	 * @param mode 拾取粒度
+	 * @return 命中的 actor；未命中为空。返回的指针不转移所有权
+	 */
+	vtkActor* PickActor(double displayX, double displayY, PickMode mode) const;
+
+	/**
+	 * @brief 按 actor 反查渲染对象表中的句柄
+	 * @param actor 渲染对象的基础 actor
+	 * @return actor 不在表中为空
+	 */
+	std::optional<RenderHandle> FindHandle(vtkActor* actor) const;
+
+	/**
+	 * @brief 取本次拾取命中的子形状标识
+	 *
+	 * 读的是上一次 Pick 留在拾取器里的结果，须紧接在 PickActor 之后调用。
+	 *
+	 * @param pickedActor 拾取命中的 actor
+	 * @return 无子形状命中为空
+	 */
+	std::optional<SubShapeId> PickSubShape(vtkActor* pickedActor) const;
+
+	/** @brief 所有对象恢复原始颜色，并清空全部高亮层的筛选集合 */
+	void ResetHighlights();
+
+	/** @brief 施加整体高亮：按表改对应 actor 的颜色 */
+	void ApplyWholeHighlights(const std::map<RenderTarget, HighlightLevel>& levels);
+
+	/** @brief 按对象、按档位收集高亮表里的子形状标识 */
+	SubShapeGroups CollectSubShapeGroups(const std::map<RenderTarget, HighlightLevel>& levels) const;
+
+	/** @brief 把子形状集合交给对应高亮层 */
+	void ApplySubShapeHighlights(const SubShapeGroups& subShapeIds);
 
 	vtkNew<vtkRenderer> renderer;
 	std::map<RenderHandle, RenderObject> renderObjects;
@@ -131,11 +196,35 @@ Renderer::Impl::Impl()
 	picker->SetRenderer(renderer);
 }
 
+Renderer::Impl::RenderObject Renderer::Impl::CreateRenderObject(IVtkTools_ShapeDataSource* shapeSource)
+{
+	vtkNew<vtkPolyDataMapper> mapper;
+	mapper->SetInputConnection(shapeSource->GetOutputPort());
+
+	vtkNew<vtkActor> actor;
+	actor->SetMapper(mapper);
+	renderer->AddActor(actor);
+
+	// 拾取器靠 actor 的 information 对象找 OCCT 形状，不绑定就只有 polydata、拾取拿不到形状
+	IVtkTools_ShapeObject::SetShapeSource(shapeSource, actor);
+
+	RenderObject object;
+	object.actor = actor;
+	actor->GetProperty()->GetColor(object.originalColor);
+	for (const HighlightLevel level : HighlightLevels)
+	{
+		object.highlightLayers.emplace(level, CreateHighlightLayer(shapeSource, level));
+	}
+
+	return object;
+}
+
 Renderer::Impl::HighlightLayer Renderer::Impl::CreateHighlightLayer(IVtkTools_ShapeDataSource* shapeSource, HighlightLevel level)
 {
 	HighlightLayer layer;
 	layer.filter = vtkSmartPointer<IVtkTools_SubPolyDataFilter>::New();
 	layer.filter->SetInputConnection(shapeSource->GetOutputPort());
+	// 过滤开启且筛选集合为空：输出为空网格，actor 无需切换可见性
 	layer.filter->SetDoFiltering(true);
 
 	vtkNew<vtkPolyDataMapper> mapper;
@@ -147,7 +236,6 @@ Renderer::Impl::HighlightLayer Renderer::Impl::CreateHighlightLayer(IVtkTools_Sh
 	layer.actor = vtkSmartPointer<vtkActor>::New();
 	layer.actor->SetMapper(mapper);
 	layer.actor->SetPickable(false);
-	layer.actor->VisibilityOff();
 
 	vtkProperty* property = layer.actor->GetProperty();
 	const double* color = ColorOf(level);
@@ -159,6 +247,126 @@ Renderer::Impl::HighlightLayer Renderer::Impl::CreateHighlightLayer(IVtkTools_Sh
 	renderer->AddActor(layer.actor);
 
 	return layer;
+}
+
+vtkActor* Renderer::Impl::PickActor(double displayX, double displayY, PickMode mode) const
+{
+	ConfigurePickerMode(picker, mode);
+
+	// z 分量对拾取器无意义，传 0。
+	if (picker->Pick(displayX, displayY, 0.0, renderer) == 0)
+	{
+		return nullptr;
+	}
+
+	vtkSmartPointer<vtkActorCollection> pickedActors = picker->GetPickedActors(false);
+
+	if (pickedActors == nullptr || pickedActors->GetNumberOfItems() == 0)
+	{
+		return nullptr;
+	}
+
+	pickedActors->InitTraversal();
+	return pickedActors->GetNextActor();
+}
+
+std::optional<RenderHandle> Renderer::Impl::FindHandle(vtkActor* actor) const
+{
+	// 线性扫 renderObjects 表反查句柄：拾取是一次点击，代价可接受，不另建映射表
+	for (const auto& entry : renderObjects)
+	{
+		if (entry.second.actor.GetPointer() == actor)
+			return entry.first;
+	}
+
+	return std::nullopt;
+}
+
+std::optional<SubShapeId> Renderer::Impl::PickSubShape(vtkActor* pickedActor) const
+{
+	const IVtkOCC_Shape::Handle shape = IVtkTools_ShapeObject::GetOccShape(pickedActor);
+	if (shape.IsNull())
+		return std::nullopt;
+
+	// 用形状自己的顶层 id 查询，不把 RenderHandle 再转换一次
+	const NCollection_List<IVtk_IdType> subShapeIds = picker->GetPickedSubShapesIds(shape->GetId(), false);
+	if (subShapeIds.IsEmpty())
+		return std::nullopt;
+
+	return ToSubShapeId(subShapeIds.First());
+}
+
+void Renderer::Impl::ResetHighlights()
+{
+	for (auto& entry : renderObjects)
+	{
+		RenderObject& object = entry.second;
+		const double* color = object.originalColor;
+		object.actor->GetProperty()->SetColor(color[0], color[1], color[2]);
+
+		for (auto& layer : object.highlightLayers)
+		{
+			layer.second.filter->Clear();
+			layer.second.filter->Modified();
+		}
+	}
+}
+
+void Renderer::Impl::ApplyWholeHighlights(const std::map<RenderTarget, HighlightLevel>& levels)
+{
+	for (const auto& entry : levels)
+	{
+		if (entry.first.subShape.has_value())
+			continue;
+
+		const auto it = renderObjects.find(entry.first.handle);
+		if (it == renderObjects.end())
+			continue;
+
+		const double* color = ColorOf(entry.second);
+		it->second.actor->GetProperty()->SetColor(color[0], color[1], color[2]);
+	}
+}
+
+Renderer::Impl::SubShapeGroups Renderer::Impl::CollectSubShapeGroups(const std::map<RenderTarget, HighlightLevel>& levels) const
+{
+	// 按对象、按档位收集子形状 id
+	SubShapeGroups subShapeIds;
+
+	for (const auto& entry : levels)
+	{
+		if (!entry.first.subShape.has_value())
+			continue;
+
+		if (renderObjects.find(entry.first.handle) == renderObjects.end())
+			continue;
+
+		const IVtk_IdType subShape = ToVtkSubShapeId(*entry.first.subShape);
+		subShapeIds[entry.first.handle][entry.second].Append(subShape);
+	}
+
+	return subShapeIds;
+}
+
+void Renderer::Impl::ApplySubShapeHighlights(const SubShapeGroups& subShapeIds)
+{
+	for (const auto& objectEntry : subShapeIds)
+	{
+		const auto objectIt = renderObjects.find(objectEntry.first);
+		if (objectIt == renderObjects.end())
+			continue;
+
+		for (const auto& levelEntry : objectEntry.second)
+		{
+			const auto layerIt = objectIt->second.highlightLayers.find(levelEntry.first);
+			if (layerIt == objectIt->second.highlightLayers.end())
+				continue;
+
+			layerIt->second.filter->SetData(levelEntry.second);
+			// IVtkTools_SubPolyDataFilter 的 SetData 不调用 Modified，不手动标脏会一直复用旧输出
+			layerIt->second.filter->Modified();
+		}
+	}
 }
 
 Renderer::Renderer()
@@ -173,34 +381,15 @@ RenderHandle Renderer::AddShape(const Geometry::Shape& shape)
 	const TopoDS_Shape& occtShape = Geometry::ShapeAccess::GetOcctShape(shape);
 	const IVtkOCC_Shape::Handle occShape = new IVtkOCC_Shape(occtShape);
 
-	vtkNew<IVtkTools_ShapeDataSource> shapeSource;
-	shapeSource->SetShape(occShape);
-
-	vtkNew<vtkPolyDataMapper> mapper;
-	mapper->SetInputConnection(shapeSource->GetOutputPort());
-
-	vtkNew<vtkActor> actor;
-	actor->SetMapper(mapper);
-
-	m_impl->renderer->AddActor(actor);
-
-	// 拾取器靠 actor 的 information 对象找 OCCT 形状，不绑定就只有 polydata、拾取拿不到形状
-	IVtkTools_ShapeObject::SetShapeSource(shapeSource, actor);
-	m_impl->picker->SetSelectionMode(actor, SM_Shape, true);
-
 	// VIS 要求每个 shape 有唯一 id，拾取算法靠它区分对象。
 	// 不设置的话所有 shape 共用默认 id，拾取结果永远指向第一个。
 	const RenderHandle handle = m_impl->nextHandle++;
-	occShape->SetId(handle);
+	occShape->SetId(ToVtkShapeId(handle));
 
-	Impl::RenderObject object;
-	object.actor = actor;
-	actor->GetProperty()->GetColor(object.originalColor);
-	for (const HighlightLevel level : HighlightLevels)
-	{
-		object.highlightLayers.emplace(level, m_impl->CreateHighlightLayer(shapeSource, level));
-	}
+	vtkNew<IVtkTools_ShapeDataSource> shapeSource;
+	shapeSource->SetShape(occShape);
 
+	Impl::RenderObject object = m_impl->CreateRenderObject(shapeSource);
 	m_impl->renderObjects.emplace(handle, std::move(object));
 
 	return handle;
@@ -229,109 +418,33 @@ bool Renderer::RemoveObject(RenderHandle handle)
 
 std::optional<RenderTarget> Renderer::Pick(double displayX, double displayY, PickMode mode) const
 {
-	ConfigurePickerMode(m_impl->picker, mode);
-
-	// z 分量对拾取器无意义，传 0。
-	if (m_impl->picker->Pick(displayX, displayY, 0.0, m_impl->renderer) == 0)
-	{
-		return std::nullopt;
-	}
-
-	vtkSmartPointer<vtkActorCollection> pickedActors = m_impl->picker->GetPickedActors(false);
-
-	if (pickedActors == nullptr || pickedActors->GetNumberOfItems() == 0)
-	{
-		return std::nullopt;
-	}
-
-	pickedActors->InitTraversal();
-	vtkActor* pickedActor = pickedActors->GetNextActor();
-
+	vtkActor* pickedActor = m_impl->PickActor(displayX, displayY, mode);
 	if (pickedActor == nullptr)
-	{
 		return std::nullopt;
-	}
 
-	// 线性扫 renderObjects 表反查句柄：拾取是一次点击，代价可接受，不另建映射表
-	RenderHandle handle = 0;
-	for (const auto& entry : m_impl->renderObjects)
-	{
-		if (entry.second.actor.GetPointer() == pickedActor)
-		{
-			handle = entry.first;
-			break;
-		}
-	}
-
-	if (handle == 0)
+	const std::optional<RenderHandle> handle = m_impl->FindHandle(pickedActor);
+	if (!handle.has_value())
 		return std::nullopt;
 
 	if (mode == PickMode::Solid)
-		return RenderTarget{ handle, std::nullopt };
+		return RenderTarget{ *handle, std::nullopt };
 
-	const NCollection_List<IVtk_IdType> subShapeIds = m_impl->picker->GetPickedSubShapesIds(static_cast<IVtk_IdType>(handle), false);
-	if (subShapeIds.IsEmpty())
+	const std::optional<SubShapeId> subShape = m_impl->PickSubShape(pickedActor);
+	if (!subShape.has_value())
 		return std::nullopt;
 
-	return RenderTarget{ handle, static_cast<SubShapeId>(subShapeIds.First()) };
+	return RenderTarget{ *handle, *subShape };
 }
 
 void Renderer::SetHighlighted(const std::map<RenderTarget, HighlightLevel>& levels)
 {
 	// 先整体恢复默认外观，再对表内的目标高亮。
 	// 一次调用写完所有对象，结构上不可能出现"高亮档位与传入表不一致"。
-	for (auto& entry : m_impl->renderObjects)
-	{
-		Impl::RenderObject& object = entry.second;
-		const double* color = object.originalColor;
-		object.actor->GetProperty()->SetColor(color[0], color[1], color[2]);
+	m_impl->ResetHighlights();
+	m_impl->ApplyWholeHighlights(levels);
 
-		for (auto& layer : object.highlightLayers)
-		{
-			layer.second.actor->VisibilityOff();
-			layer.second.filter->Clear();
-			layer.second.filter->Modified();
-		}
-	}
-
-	// 按对象、按档位收集子形状 id
-	std::map<RenderHandle, std::map<HighlightLevel, NCollection_List<IVtk_IdType>>> subShapeIds;
-
-	for (const auto& entry : levels)
-	{
-		const auto it = m_impl->renderObjects.find(entry.first.handle);
-		if (it == m_impl->renderObjects.end())
-			continue;
-
-		if (!entry.first.subShape.has_value())
-		{
-			const double* color = ColorOf(entry.second);
-			it->second.actor->GetProperty()->SetColor(color[0], color[1], color[2]);
-			continue;
-		}
-
-		const IVtk_IdType subShape = static_cast<IVtk_IdType>(*entry.first.subShape);
-		subShapeIds[entry.first.handle][entry.second].Append(subShape);
-	}
-
-	for (const auto& objectEntry : subShapeIds)
-	{
-		const auto objectIt = m_impl->renderObjects.find(objectEntry.first);
-		if (objectIt == m_impl->renderObjects.end())
-			continue;
-
-		for (const auto& levelEntry : objectEntry.second)
-		{
-			const auto layerIt = objectIt->second.highlightLayers.find(levelEntry.first);
-			if (layerIt == objectIt->second.highlightLayers.end())
-				continue;
-
-			layerIt->second.filter->SetData(levelEntry.second);
-			// IVtkTools_SubPolyDataFilter 的 SetData 不调用 Modified，不手动标脏会一直复用旧输出
-			layerIt->second.filter->Modified();
-			layerIt->second.actor->VisibilityOn();
-		}
-	}
+	const Impl::SubShapeGroups subShapeGroups = m_impl->CollectSubShapeGroups(levels);
+	m_impl->ApplySubShapeHighlights(subShapeGroups);
 }
 
 std::size_t Renderer::GetObjectCount() const

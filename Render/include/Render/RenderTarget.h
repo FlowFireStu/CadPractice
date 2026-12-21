@@ -6,9 +6,8 @@
 
 #include <optional>
 
-#include "Render/RenderHandle.h"
+#include "Render/RenderIds.h"
 #include "Render/RenderModule.h"
-#include "Render/SubShapeId.h"
 
 CADPRACTICE_RENDER_NAMESPACE_BEGIN
 

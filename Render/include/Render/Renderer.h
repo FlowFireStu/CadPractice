@@ -9,9 +9,8 @@
 #include <memory>
 #include <optional>
 
-#include "Render/HighlightLevel.h"
-#include "Render/PickMode.h"
-#include "Render/RenderHandle.h"
+#include "Render/RenderEnums.h"
+#include "Render/RenderIds.h"
 #include "Render/RenderModule.h"
 #include "Render/RenderTarget.h"
 

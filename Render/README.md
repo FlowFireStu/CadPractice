@@ -36,6 +36,8 @@
 
 `RenderHandle` 是 `std::uint64_t` 的类型别名，提供语义命名与可搜索性，不提供类型隔离。
 
+公共类型按语义成组：`RenderHandle` 与 `SubShapeId` 在 `RenderIds.h`，`PickMode` 与 `HighlightLevel` 在 `RenderEnums.h`。
+
 内部用 `std::map<RenderHandle, RenderObject>` 持有，句柄即键，查找与移除都是对数时间。规模上万个对象时应换成 `unordered_map`。
 
 ### 基础显示只显式持有 actor
@@ -66,11 +68,13 @@
 
 ### 两处映射必须成对维护
 
-拾取器内部另有一份 `actor → 可选对象` 映射，与本模块的 `renderObjects` 表无法物理合并（第三方库内部结构不可见）。两处的登记与注销**只能在 `AddShape` / `RemoveObject` 里成对完成**，这是本模块唯一需要人工保证同步的地方。
+拾取器内部另有一份 `actor → 可选对象` 映射，与本模块的 `renderObjects` 表无法物理合并（第三方库内部结构不可见）。actor 与 OCCT 形状的绑定在 `AddShape` 写入（`SetShapeSource`）、在 `RemoveObject` 注销；selectable object 及其 selection 则由每次 `Pick` 前的 `ConfigurePickerMode` 对渲染器里全部可见、可拾取的 actor 统一惰性创建。改动任一侧都要核对另一侧，这是本模块唯一需要人工保证同步的地方。
 
 ### 拾取粒度与子形状标识
 
 `Pick(x, y, mode)` 的 `mode` 取 `Solid` / `Face` / `Edge` / `Vertex`，每次调用前把拾取器设为只启用对应模式，不在本模块保存当前模式。`Solid` 返回整个对象（`subShape` 为空），其余粒度返回 `SubShapeId`。`SubShapeId` 只在所属顶层形状内唯一，必须与 `RenderHandle` 一起才能确定一个子形状。
+
+`RenderHandle` 在 `AddShape` 里作为 VIS 顶层形状 id 写入；拾取子形状时用被拾中 actor 绑定的形状自己的 `GetId()` 查询，不从 `RenderHandle` 二次转换。`SubShapeId` 与 `IVtk_IdType` 的互转集中在 `Renderer.cpp` 匿名命名空间的命名函数里。拾取器保留上一次 `Pick` 的结果（下一次 `Pick` 开头清空），因此子形状查询须紧接在 `Pick` 之后。
 
 ### 高亮只表达视觉强度，不表达业务语义
 
@@ -80,9 +84,9 @@
 
 档位对应的具体颜色是本模块的实现细节，定义在 `Renderer.cpp` 的匿名命名空间里，**不是接口契约**。改颜色不该影响任何调用方。
 
-子形状高亮由每个对象按档位各一个默认隐藏的 overlay actor 显示（当前为 `Soft` / `Strong` 两档），只显示被 `IVtkTools_SubPolyDataFilter` 筛选出的子形状，不参与拾取；整体高亮仍改基础 actor 颜色。一次调用写完所有目标：先整体恢复默认，再按表施加档位，结构上不可能出现"档位与实际外观不一致"。
+子形状高亮由每个对象按档位各一个 overlay actor 显示（当前为 `Soft` / `Strong` 两档），只显示被 `IVtkTools_SubPolyDataFilter` 筛选出的子形状，不参与拾取；整体高亮仍改基础 actor 颜色。一次调用写完所有目标：先整体恢复默认，再按表施加档位，结构上不可能出现"档位与实际外观不一致"。
 
-两个实现注意点：overlay 与基础层共面，必须启用 `vtkMapper` 的 polygon offset，并为面、线、点分别设置相对偏移，否则原色会盖住高亮；`IVtkTools_SubPolyDataFilter::SetData` / `Clear` 不调用 `Modified()`，每次改变筛选集合后必须手动 `Modified()`，否则 VTK 管线会复用旧输出。
+三个实现注意点：overlay 与基础层共面，必须启用 `vtkMapper` 的 polygon offset，并为面、线、点分别设置相对偏移，否则原色会盖住高亮；`IVtkTools_SubPolyDataFilter::SetData` / `Clear` 不调用 `Modified()`，每次改变筛选集合后必须手动 `Modified()`，否则 VTK 管线会复用旧输出；overlay actor 常驻可见，不靠 `VisibilityOn/Off` 控制显示——筛选集合为空时过滤器输出空 polydata，actor 画不出任何东西。
 
 ## 构建注意
 

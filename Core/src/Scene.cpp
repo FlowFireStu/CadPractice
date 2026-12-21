@@ -10,11 +10,10 @@
 #include "Core/AppSignals.h"
 #include "Entity.h"
 #include "Geometry/Shape.h"
-#include "Render/HighlightLevel.h"
-#include "Render/PickMode.h"
+#include "Render/RenderEnums.h"
+#include "Render/RenderIds.h"
 #include "Render/Renderer.h"
 #include "Render/RenderTarget.h"
-#include "Render/SubShapeId.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
@@ -115,6 +114,21 @@ public:
 		std::set<SelectionTarget> selected;          //!< 瞬时交互态，不随命令转移
 	};
 
+	/** @brief 一次拾取的结果：命中的记录与命中的子形状 */
+	struct PickResult
+	{
+		EntityRecord* record = nullptr;
+		SelectionTarget subShape;
+	};
+
+	/**
+	 * @brief 按当前选择模式拾取屏幕坐标下的渲染目标，并反查所属实体记录
+	 * @param displayX 显示坐标横轴，单位像素
+	 * @param displayY 显示坐标纵轴，单位像素
+	 * @return 未开启选择、未命中或句柄未登记时为空
+	 */
+	std::optional<PickResult> PickRecord(double displayX, double displayY);
+
 	Render::Renderer& renderer;
 	AppSignals& appSignals;
 
@@ -155,6 +169,30 @@ void Scene::Impl::ApplyHighlight()
 	}
 
 	renderer.SetHighlighted(levels);
+}
+
+std::optional<Scene::Impl::PickResult> Scene::Impl::PickRecord(double displayX, double displayY)
+{
+	// 未开启选择模式时左键不产生任何效果
+	const std::optional<Render::PickMode> pickMode = ToPickMode(selectionMode);
+	if (!pickMode.has_value())
+		return std::nullopt;
+
+	// 第一级：坐标 → 渲染目标。渲染器内部完成拾取。
+	const std::optional<Render::RenderTarget> picked = renderer.Pick(displayX, displayY, *pickMode);
+	if (!picked.has_value())
+		return std::nullopt;
+
+	// 第二级：渲染句柄 → 实体记录。线性扫实体记录，比对挂载句柄。
+	// 隐藏的实体没有句柄，天然不会被命中。
+	for (auto& entry : records)
+	{
+		EntityRecord& record = entry.second;
+		if (record.handle.has_value() && *record.handle == picked->handle)
+			return PickResult{ &record, picked->subShape };
+	}
+
+	return std::nullopt;
 }
 
 std::unique_ptr<Entity> Scene::Impl::TakeRecord(EntityId id)
@@ -420,43 +458,33 @@ SelectionMode Scene::GetSelectionMode() const
 
 void Scene::HoverAt(double displayX, double displayY)
 {
-	const std::optional<Render::PickMode> pickMode = ToPickMode(m_impl->selectionMode);
-	if (!pickMode.has_value())
-		return;
-
-	const std::optional<Render::RenderTarget> picked = m_impl->renderer.Pick(displayX, displayY, *pickMode);
-
+	const std::optional<Impl::PickResult> picked = m_impl->PickRecord(displayX, displayY);
 	if (!picked.has_value())
 	{
 		ClearHover();
 		return;
 	}
 
-	const SelectionTarget target = picked->subShape;
 	bool changed = false;
 
-	for (auto& record : m_impl->records)
+	// 悬停只允许落在一个目标上，其余记录上残留的悬停一并清掉
+	for (auto& entry : m_impl->records)
 	{
-		if (!record.second.handle.has_value())
-			continue;
-
-		if (*record.second.handle != picked->handle)
+		Impl::EntityRecord& record = entry.second;
+		if (&record != picked->record && !record.hovered.empty())
 		{
-			if (!record.second.hovered.empty())
-			{
-				record.second.hovered.clear();
-				changed = true;
-			}
-			continue;
-		}
-
-		const bool same = record.second.hovered.size() == 1 && record.second.hovered.count(target) == 1;
-		if (!same)
-		{
-			record.second.hovered.clear();
-			record.second.hovered.insert(target);
+			record.hovered.clear();
 			changed = true;
 		}
+	}
+
+	Impl::EntityRecord& hoveredRecord = *picked->record;
+	const bool same = hoveredRecord.hovered.count(picked->subShape) == 1;
+	if (!same)
+	{
+		hoveredRecord.hovered.clear();
+		hoveredRecord.hovered.insert(picked->subShape);
+		changed = true;
 	}
 
 	if (!changed)
@@ -482,30 +510,11 @@ void Scene::ClearHover()
 
 void Scene::SelectAt(double displayX, double displayY)
 {
-	// 未开启选择模式时左键不产生任何效果
-	const std::optional<Render::PickMode> pickMode = ToPickMode(m_impl->selectionMode);
-	if (!pickMode.has_value())
-		return;
-
-	// 第一级：坐标 → 渲染目标。渲染器内部完成拾取。
-	const std::optional<Render::RenderTarget> picked = m_impl->renderer.Pick(displayX, displayY, *pickMode);
-
+	const std::optional<Impl::PickResult> picked = m_impl->PickRecord(displayX, displayY);
 	if (!picked.has_value())
 		return;
 
-	// 第二级：渲染句柄 → 实体标识。线性扫实体记录，比对挂载句柄。
-	// 隐藏的实体没有句柄，天然不会被命中。
-	bool changed = false;
-	for (auto& record : m_impl->records)
-	{
-		if (record.second.handle.has_value() && *record.second.handle == picked->handle)
-		{
-			changed = record.second.selected.insert(picked->subShape).second;
-			break;
-		}
-	}
-
-	if (!changed)
+	if (!picked->record->selected.insert(picked->subShape).second)
 		return;
 
 	m_impl->ApplyHighlight();
