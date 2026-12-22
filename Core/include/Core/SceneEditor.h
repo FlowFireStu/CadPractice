@@ -158,8 +158,12 @@ public:
 	/** @brief 取当前实体数量 */
 	std::size_t GetEntityCount() const;
 
-	/** @brief 取当前选中实体的摘要，未选中为空 */
-	std::vector<EntitySummary> GetSelectedEntities() const;
+	/**
+	 * @brief 取当前以整个实体为目标选中的实体摘要，未选中为空
+	 *
+	 * 只选中了子形状的实体不计入；与 GetSelectedEntityIds 是同一集合，附带类型名。
+	 */
+	std::vector<EntitySummary> GetSelectedEntitySummaries() const;
 
 private:
 	class Impl;

@@ -135,8 +135,13 @@ public:
 	 */
 	std::vector<EntityId> GetSelectedEntityIds() const;
 
-	/** @brief 取当前选中实体的摘要，未选中为空 */
-	std::vector<EntitySummary> GetSelectedEntities() const;
+	/**
+	 * @brief 取当前以整个实体为目标选中的实体摘要，未选中为空
+	 *
+	 * 只选中了子形状的实体不计入；独立点/线/面被拾中时命中的就是它自身，属于整个实体。
+	 * 与 GetSelectedEntityIds 是同一集合，附带类型名。
+	 */
+	std::vector<EntitySummary> GetSelectedEntitySummaries() const;
 
 	/** @brief 让相机适配当前全部可见实体 */
 	void FitView();

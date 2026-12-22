@@ -550,13 +550,13 @@ std::vector<EntityId> Scene::GetSelectedEntityIds() const
 	return ids;
 }
 
-std::vector<EntitySummary> Scene::GetSelectedEntities() const
+std::vector<EntitySummary> Scene::GetSelectedEntitySummaries() const
 {
 	std::vector<EntitySummary> summaries;
 
 	for (const auto& record : m_impl->records)
 	{
-		if (record.second.selected.empty())
+		if (record.second.selected.count(std::nullopt) <= 0)
 			continue;
 
 		EntitySummary summary;

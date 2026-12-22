@@ -199,9 +199,9 @@ std::size_t SceneEditor::GetEntityCount() const
 	return m_impl->scene.GetEntityCount();
 }
 
-std::vector<EntitySummary> SceneEditor::GetSelectedEntities() const
+std::vector<EntitySummary> SceneEditor::GetSelectedEntitySummaries() const
 {
-	return m_impl->scene.GetSelectedEntities();
+	return m_impl->scene.GetSelectedEntitySummaries();
 }
 
 CADPRACTICE_CORE_NAMESPACE_END

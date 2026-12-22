@@ -359,7 +359,7 @@ void MainWindow::Impl::OnHoverChanged()
 
 void MainWindow::Impl::OnSelectionChanged()
 {
-	const std::vector<Core::EntitySummary> selected = controller->GetSceneEditor().GetSelectedEntities();
+	const std::vector<Core::EntitySummary> selected = controller->GetSceneEditor().GetSelectedEntitySummaries();
 
 	ui->actionRemoveSelected->setEnabled(!selected.empty());
 

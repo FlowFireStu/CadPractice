@@ -132,7 +132,7 @@ class Entity
 
 `SelectAt` 一次命中一个实体并**累加**到已有选中项——连续点击多个实体即得多选，不需要额外的多选接口。点空白处不清除已有选中，清除由 `ClearSelection` 负责：两者是独立能力，`SelectAt` 不替调用方做决定。
 
-`GetSelectedEntityIds` 只返回以整个实体为目标（`selected` 含空值）的实体；仅选中了子形状的实体不计入，独立点/线/面被拾中时目标就是整个实体，可被返回。`SceneEditor::RemoveSelected` 用它：仅选中了子形状的实体跳过删除。要列出任何选中目标所在的实体（含只选中子形状的）用 `GetSelectedEntities`。见 `决策记录.md` §二十。
+`GetSelectedEntityIds` 只返回以整个实体为目标（`selected` 含空值）的实体；仅选中了子形状的实体不计入，独立点/线/面被拾中时目标就是整个实体，可被返回。`SceneEditor::RemoveSelected` 用它：仅选中了子形状的实体跳过删除。`GetSelectedEntitySummaries` 同样只返回这些记录，附带类型名供界面显示（与 `GetSelectedEntityIds` 是同一集合）。见 `决策记录.md` §二十。
 
 ### 选择模式与悬停态
 
@@ -235,7 +235,7 @@ Geometry::Placement PlacementAt(const Point3D& anchor)
 | 边界 | 说明 |
 |---|---|
 | 线段与矩形是测试入口 | 长方体、圆柱、球、线段、矩形都由用户给尺寸与位置；线段与矩形不是几何体，正式草图图元归 `docs/dev/规划.md` §2.9，当前入口仅用于验证独立点/线/面删除，见 `docs/dev/决策记录.md` §二十一 |
-| 不能移动已有实体 | 形状不可原地修改，改位置要替换实体记录；需新增 `TransformCommand`，已列为 `docs/dev/规划.md` §2.7c，**排在布尔之前** |
+| 不能移动已有实体 | 形状不可原地修改，改位置要替换实体记录；需新增 `TransformEntitiesCommand`，已列为 `docs/dev/规划.md` §2.7c，**排在布尔之前** |
 | 无隐藏/显示开关 | 显隐状态已在 `Entity` 中，尚无 UI 入口 |
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；已确认不需要稳定，见 `docs/dev/规划.md` §2.3 |
 | 渲染器可被多场景共享，但当前只用了一个 | 代码已按共享正确实现，见上文 |
