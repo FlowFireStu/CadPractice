@@ -129,7 +129,7 @@ public:
 	// ---- 交互与取景：不进撤销历史 ----
 
 	/**
-	 * @brief 设置选择模式，切换时放弃原有的选择与悬停
+	 * @brief 设置选择模式，切换时只清空悬停，保留已选中的目标
 	 * @param mode 选择模式，None 表示不响应选择
 	 */
 	void SetSelectionMode(SelectionMode mode);

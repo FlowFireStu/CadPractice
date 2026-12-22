@@ -445,27 +445,16 @@ void Scene::SetSelectionMode(SelectionMode mode)
 
 	m_impl->selectionMode = mode;
 
-	// 在四种选择粒度之间切换时保留已选中的目标，只清掉悬停预览；
-	// 退出选择模式（None）仍清空选中，保持"退出即不选了"的既有语义。
 	const bool hadHover = m_impl->HasHover();
-	const bool hadSelection = mode == SelectionMode::None && m_impl->HasSelection();
 
-	for (auto& record : m_impl->records)
+	for (auto& entry : m_impl->records)
 	{
-		record.second.hovered.clear();
-		if (mode == SelectionMode::None)
-		{
-			record.second.selected.clear();
-		}
+		entry.second.hovered.clear();
 	}
 
 	m_impl->ApplyHighlight();
 
 	m_impl->appSignals.selectionModeChanged.Emit();
-	if (hadSelection)
-	{
-		m_impl->appSignals.selectionChanged.Emit();
-	}
 	if (hadHover)
 	{
 		m_impl->appSignals.hoverChanged.Emit();

@@ -54,7 +54,6 @@
     <addaction name="actionUndo"/>
     <addaction name="actionRedo"/>
     <addaction name="separator"/>
-    <addaction name="actionCancelSelection"/>
     <addaction name="actionRemoveSelected"/>
     <addaction name="actionTranslateSelected"/>
    </widget>
@@ -67,6 +66,7 @@
     <addaction name="actionSelectFace"/>
     <addaction name="actionSelectSolid"/>
     <addaction name="separator"/>
+    <addaction name="actionCancelSelection"/>
     <addaction name="actionExitSelectionMode"/>
    </widget>
    <addaction name="menuFile"/>

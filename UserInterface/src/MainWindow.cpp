@@ -87,6 +87,8 @@ public:
 	void EnterSelectionMode(Core::SelectionMode mode);
 	/** @brief 清空选择，不改变选择模式 */
 	void CancelSelection();
+	/** @brief Esc：处于选择模式时先退出模式，否则清空选中 */
+	void CancelCurrent();
 
 	void ShowCreationFailure();
 	void RequestRender();
@@ -422,6 +424,20 @@ void MainWindow::Impl::CancelSelection()
 	controller->GetSceneEditor().ClearSelection();
 }
 
+void MainWindow::Impl::CancelCurrent()
+{
+	Core::SceneEditor& editor = controller->GetSceneEditor();
+
+	if (editor.GetSelectionMode() != Core::SelectionMode::None)
+	{
+		EnterSelectionMode(Core::SelectionMode::None);
+	}
+	else
+	{
+		CancelSelection();
+	}
+}
+
 void MainWindow::Impl::ShowCreationFailure()
 {
 	QMessageBox::warning(window, MainWindow::tr("创建失败"), MainWindow::tr("无法创建几何体，请检查输入的尺寸与位置。"));
@@ -465,7 +481,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 
 		if (keyEvent->key() == Qt::Key_Escape && keyEvent->modifiers() == Qt::NoModifier)
 		{
-			m_impl->EnterSelectionMode(Core::SelectionMode::None);
+			m_impl->CancelCurrent();
 			return true;
 		}
 	}
