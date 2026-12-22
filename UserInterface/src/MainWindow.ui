@@ -42,6 +42,8 @@
     <addaction name="actionAddBox"/>
     <addaction name="actionAddCylinder"/>
     <addaction name="actionAddSphere"/>
+    <addaction name="actionAddLine"/>
+    <addaction name="actionAddRectangle"/>
     <addaction name="separator"/>
     <addaction name="actionClearAll"/>
    </widget>
@@ -102,6 +104,22 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+P</string>
+   </property>
+  </action>
+  <action name="actionAddLine">
+   <property name="text">
+    <string>添加线段</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+I</string>
+   </property>
+  </action>
+  <action name="actionAddRectangle">
+   <property name="text">
+    <string>添加矩形</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+F</string>
    </property>
   </action>
   <action name="actionClearAll">

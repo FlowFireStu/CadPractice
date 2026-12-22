@@ -10,6 +10,8 @@ namespace
 	constexpr double DefaultCylinderRadius = 50.0;
 	constexpr double DefaultCylinderHeight = 100.0;
 	constexpr double DefaultSphereRadius = 50.0;
+	constexpr double DefaultLineLength = 100.0;
+	constexpr double DefaultRectangleSize = 100.0;
 }
 
 BoxDialog::BoxDialog(QWidget* parent)
@@ -67,6 +69,46 @@ Core::Point3D SphereDialog::Center() const
 double SphereDialog::Radius() const
 {
 	return m_radius->value();
+}
+
+LineDialog::LineDialog(QWidget* parent)
+	: ParameterDialog(tr("添加线段"), parent)
+{
+	m_from = AddPointField(tr("起点"), Core::Point3D{});
+	m_to = AddPointField(tr("终点"), Core::Point3D{ DefaultLineLength, 0.0, 0.0 });
+}
+
+Core::Point3D LineDialog::From() const
+{
+	return m_from.Value();
+}
+
+Core::Point3D LineDialog::To() const
+{
+	return m_to.Value();
+}
+
+RectangleDialog::RectangleDialog(QWidget* parent)
+	: ParameterDialog(tr("添加矩形"), parent)
+{
+	m_anchor = AddPointField(tr("角点"), Core::Point3D{});
+	m_sizeX = AddScalar(tr("尺寸 X"), DefaultRectangleSize, true);
+	m_sizeY = AddScalar(tr("尺寸 Y"), DefaultRectangleSize, true);
+}
+
+Core::Point3D RectangleDialog::Anchor() const
+{
+	return m_anchor.Value();
+}
+
+double RectangleDialog::SizeX() const
+{
+	return m_sizeX->value();
+}
+
+double RectangleDialog::SizeY() const
+{
+	return m_sizeY->value();
 }
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

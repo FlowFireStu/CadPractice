@@ -128,7 +128,11 @@ public:
 	/** @brief 清除选择 */
 	void ClearSelection();
 
-	/** @brief 取当前选中的实体标识，未选中为空 */
+	/**
+	 * @brief 取当前以整个实体为目标选中的实体标识，未选中为空
+	 *
+	 * 只选中了子形状的实体不计入；独立点/线/面被拾中时命中的就是它自身，属于整个实体。
+	 */
 	std::vector<EntityId> GetSelectedEntityIds() const;
 
 	/** @brief 取当前选中实体的摘要，未选中为空 */

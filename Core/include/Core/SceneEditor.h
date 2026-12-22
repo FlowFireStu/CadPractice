@@ -83,6 +83,23 @@ public:
 	EntityId AddSphere(const Point3D& center, double radius);
 
 	/**
+	 * @brief 按用户给定的两点添加一条线段
+	 * @param from 起点
+	 * @param to 终点
+	 * @return 新实体标识；两点重合时为空标识（0）
+	 */
+	EntityId AddLine(const Point3D& from, const Point3D& to);
+
+	/**
+	 * @brief 按用户给定的角点与尺寸添加一个矩形面
+	 * @param anchor 最小角点
+	 * @param sizeX 沿 X 轴的尺寸
+	 * @param sizeY 沿 Y 轴的尺寸
+	 * @return 新实体标识；矩形位于角点处的世界 XY 平面内，参数退化时为空标识（0）
+	 */
+	EntityId AddRectangle(const Point3D& anchor, double sizeX, double sizeY);
+
+	/**
 	 * @brief 从文件导入形状
 	 *
 	 * @param path 文件路径
@@ -90,7 +107,7 @@ public:
 	 */
 	ImportStatus ImportShapes(const std::string& path);
 
-	/** @brief 删除当前选中的全部实体 */
+	/** @brief 删除当前以整个实体为目标选中的实体；仅选中了子形状的实体跳过 */
 	void RemoveSelected();
 
 	/** @brief 删除全部实体 */

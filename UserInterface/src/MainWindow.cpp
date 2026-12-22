@@ -63,6 +63,8 @@ public:
 	void OnActionAddBoxTriggered();
 	void OnActionAddCylinderTriggered();
 	void OnActionAddSphereTriggered();
+	void OnActionAddLineTriggered();
+	void OnActionAddRectangleTriggered();
 	void OnActionClearAllTriggered();
 	void OnActionUndoTriggered();
 	void OnActionRedoTriggered();
@@ -154,6 +156,8 @@ MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController>
 	connect(ui->actionAddBox, &QAction::triggered, window, [this] { OnActionAddBoxTriggered(); });
 	connect(ui->actionAddCylinder, &QAction::triggered, window, [this] { OnActionAddCylinderTriggered(); });
 	connect(ui->actionAddSphere, &QAction::triggered, window, [this] { OnActionAddSphereTriggered(); });
+	connect(ui->actionAddLine, &QAction::triggered, window, [this] { OnActionAddLineTriggered(); });
+	connect(ui->actionAddRectangle, &QAction::triggered, window, [this] { OnActionAddRectangleTriggered(); });
 	connect(ui->actionClearAll, &QAction::triggered, window, [this] { OnActionClearAllTriggered(); });
 	connect(ui->actionUndo, &QAction::triggered, window, [this] { OnActionUndoTriggered(); });
 	connect(ui->actionRedo, &QAction::triggered, window, [this] { OnActionRedoTriggered(); });
@@ -217,6 +221,34 @@ void MainWindow::Impl::OnActionAddSphereTriggered()
 		return;
 
 	Core::EntityId id = controller->GetSceneEditor().AddSphere(dialog.Center(), dialog.Radius());
+	if (id == 0)
+	{
+		ShowCreationFailure();
+	}
+}
+
+void MainWindow::Impl::OnActionAddLineTriggered()
+{
+	LineDialog dialog(window);
+
+	if (dialog.exec() != QDialog::Accepted)
+		return;
+
+	Core::EntityId id = controller->GetSceneEditor().AddLine(dialog.From(), dialog.To());
+	if (id == 0)
+	{
+		ShowCreationFailure();
+	}
+}
+
+void MainWindow::Impl::OnActionAddRectangleTriggered()
+{
+	RectangleDialog dialog(window);
+
+	if (dialog.exec() != QDialog::Accepted)
+		return;
+
+	Core::EntityId id = controller->GetSceneEditor().AddRectangle(dialog.Anchor(), dialog.SizeX(), dialog.SizeY());
 	if (id == 0)
 	{
 		ShowCreationFailure();

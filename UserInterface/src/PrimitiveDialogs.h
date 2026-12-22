@@ -72,4 +72,44 @@ private:
 	QDoubleSpinBox* m_radius = nullptr;
 };
 
+/** @brief 线段创建对话框 */
+class LineDialog final : public ParameterDialog
+{
+public:
+	/** @brief 构造对话框，字段取默认值 */
+	explicit LineDialog(QWidget* parent);
+
+	/** @brief 取用户填写的起点 */
+	Core::Point3D From() const;
+
+	/** @brief 取用户填写的终点 */
+	Core::Point3D To() const;
+
+private:
+	PointField m_from;
+	PointField m_to;
+};
+
+/** @brief 矩形创建对话框 */
+class RectangleDialog final : public ParameterDialog
+{
+public:
+	/** @brief 构造对话框，字段取默认值 */
+	explicit RectangleDialog(QWidget* parent);
+
+	/** @brief 取用户填写的角点 */
+	Core::Point3D Anchor() const;
+
+	/** @brief 取用户填写的 X 向尺寸 */
+	double SizeX() const;
+
+	/** @brief 取用户填写的 Y 向尺寸 */
+	double SizeY() const;
+
+private:
+	PointField m_anchor;
+	QDoubleSpinBox* m_sizeX = nullptr;
+	QDoubleSpinBox* m_sizeY = nullptr;
+};
+
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

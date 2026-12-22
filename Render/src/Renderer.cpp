@@ -62,7 +62,7 @@ namespace
 		switch (mode)
 		{
 		case Render::PickMode::Solid:
-			return SM_Shape;
+			return SM_Solid;
 		case Render::PickMode::Face:
 			return SM_Face;
 		case Render::PickMode::Edge:
@@ -71,7 +71,7 @@ namespace
 			return SM_Vertex;
 		}
 
-		return SM_Shape;
+		return SM_None;
 	}
 
 	/** @brief 让拾取器只启用指定粒度 */
@@ -81,7 +81,15 @@ namespace
 		picker->SetSelectionMode(SM_Face, false);
 		picker->SetSelectionMode(SM_Edge, false);
 		picker->SetSelectionMode(SM_Vertex, false);
-		picker->SetSelectionMode(ToVtkSelectionMode(mode), true);
+		picker->SetSelectionMode(SM_Solid, false);
+
+		// 兜底的 SM_None 不能交给 SetSelectionMode(..., true)：引擎把未知模式当作
+		// TopAbs_SHAPE 建选择图元，传进去仍会整形状可拾。保持全部关闭即可。
+		const IVtk_SelectionMode target = ToVtkSelectionMode(mode);
+		if (target == SM_None)
+			return;
+
+		picker->SetSelectionMode(target, true);
 	}
 
 	/** @brief 把渲染对象句柄转成引擎的顶层形状 id */
@@ -427,13 +435,13 @@ std::optional<RenderTarget> Renderer::Pick(double displayX, double displayY, Pic
 		return std::nullopt;
 
 	if (mode == PickMode::Solid)
+	{
+		// 复合体/复合实体里命中的可能是某个实体子形状，体模式仍以整个对象为目标
 		return RenderTarget{ *handle, std::nullopt };
+	}
 
 	const std::optional<SubShapeId> subShape = m_impl->PickSubShape(pickedActor);
-	if (!subShape.has_value())
-		return std::nullopt;
-
-	return RenderTarget{ *handle, *subShape };
+	return RenderTarget{ *handle, subShape };
 }
 
 void Renderer::SetHighlighted(const std::map<RenderTarget, HighlightLevel>& levels)

@@ -479,7 +479,7 @@ void Scene::HoverAt(double displayX, double displayY)
 	}
 
 	Impl::EntityRecord& hoveredRecord = *picked->record;
-	const bool same = hoveredRecord.hovered.count(picked->subShape) == 1;
+	const bool same = hoveredRecord.hovered.count(picked->subShape) > 0;
 	if (!same)
 	{
 		hoveredRecord.hovered.clear();
@@ -541,7 +541,7 @@ std::vector<EntityId> Scene::GetSelectedEntityIds() const
 
 	for (const auto& record : m_impl->records)
 	{
-		if (!record.second.selected.empty())
+		if (record.second.selected.count(std::nullopt) > 0)
 		{
 			ids.push_back(record.first);
 		}

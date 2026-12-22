@@ -132,6 +132,8 @@ class Entity
 
 `SelectAt` 一次命中一个实体并**累加**到已有选中项——连续点击多个实体即得多选，不需要额外的多选接口。点空白处不清除已有选中，清除由 `ClearSelection` 负责：两者是独立能力，`SelectAt` 不替调用方做决定。
 
+`GetSelectedEntityIds` 只返回以整个实体为目标（`selected` 含空值）的实体；仅选中了子形状的实体不计入，独立点/线/面被拾中时目标就是整个实体，可被返回。`SceneEditor::RemoveSelected` 用它：仅选中了子形状的实体跳过删除。要列出任何选中目标所在的实体（含只选中子形状的）用 `GetSelectedEntities`。见 `决策记录.md` §二十。
+
 ### 选择模式与悬停态
 
 选择模式是 `Scene::Impl::selectionMode`，取值见 `SelectionMode.h`：`None` / `Vertex` / `Edge` / `Face` / `Solid`，**互斥**，`None` 表示左键不产生任何效果。`SelectAt` 与 `HoverAt` 在 `None` 下都直接返回——模式判断放在这里而不是窗口层，是为了让"没开选择就选不中"由结构保证，而不是靠每个调用点自觉。
@@ -190,7 +192,7 @@ EntityId SceneEditor::AddCylinder(const Point3D& anchor, double radius, double h
 
 锚点的语义由各方法自己解释：长方体当角点、球当球心、圆柱当底面圆心。
 
-> 线段与矩形不是几何体而是草图图元，业务层没有创建入口，归 `规划.md` §2.9。
+> 线段与矩形不是几何体而是草图图元，正式入口归 `规划.md` §2.9。业务层目前提供创建入口只为测试独立点/线/面的删除，见 `决策记录.md` §二十一。
 
 **跨层参数用 `GeometryData.h` 里的 DTO**（`Point3D` / `Size3D`），不用 `Geometry::Point`：窗口层的 include 路径里没有几何模块，公共头一旦按值或按引用出现几何类型，窗口层立刻 C1083。转换只在 `SceneEditor.cpp` 的 `ToGeometryPoint` 一处发生。
 
@@ -232,7 +234,7 @@ Geometry::Placement PlacementAt(const Point3D& anchor)
 
 | 边界 | 说明 |
 |---|---|
-| 三类图元，线段与矩形归草图 | 长方体、圆柱、球由用户给尺寸与位置；线段与矩形不是几何体而是草图图元，业务层不提供创建入口，几何层的 `MakeLine` / `MakeRectangle` 保留备用，见 `docs/dev/规划.md` §2.7b |
+| 线段与矩形是测试入口 | 长方体、圆柱、球、线段、矩形都由用户给尺寸与位置；线段与矩形不是几何体，正式草图图元归 `docs/dev/规划.md` §2.9，当前入口仅用于验证独立点/线/面删除，见 `docs/dev/决策记录.md` §二十一 |
 | 不能移动已有实体 | 形状不可原地修改，改位置要替换实体记录；需新增 `TransformCommand`，已列为 `docs/dev/规划.md` §2.7c，**排在布尔之前** |
 | 无隐藏/显示开关 | 显隐状态已在 `Entity` 中，尚无 UI 入口 |
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；已确认不需要稳定，见 `docs/dev/规划.md` §2.3 |

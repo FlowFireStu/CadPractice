@@ -176,6 +176,25 @@ TEST_CASE("Scene.AllPrimitivesConstruct")
 	CheckCounts(scene, renderer, 3, "三类图元各添加一次后");
 }
 
+TEST_CASE("Scene.LineAndRectangleConstruct")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId line = sceneEditor.AddLine(Core::Point3D{}, Core::Point3D{ 100.0, 0.0, 0.0 });
+	const Core::EntityId rectangle = sceneEditor.AddRectangle(Core::Point3D{ 0.0, 200.0, 0.0 }, 100.0, 50.0);
+	CHECK_MESSAGE(line != 0, "独立线段应创建成功");
+	CHECK_MESSAGE(rectangle != 0, "独立矩形应创建成功");
+	CheckCounts(scene, renderer, 2, "添加独立线段与矩形后");
+
+	CHECK_MESSAGE(sceneEditor.AddLine(Core::Point3D{}, Core::Point3D{}) == 0, "重合端点不应产生线段");
+	CHECK_MESSAGE(sceneEditor.AddRectangle(Core::Point3D{}, 0.0, 100.0) == 0, "零尺寸不应产生矩形");
+	CHECK_MESSAGE(sceneEditor.AddRectangle(Core::Point3D{}, 100.0, -1.0) == 0, "负尺寸不应产生矩形");
+	CheckCounts(scene, renderer, 2, "退化线段与矩形被拒绝后");
+}
+
 TEST_CASE("Scene.CreationUsesCallerParameters")
 {
 	Render::Renderer renderer;

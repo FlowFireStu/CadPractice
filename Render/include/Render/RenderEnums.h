@@ -22,10 +22,10 @@ enum class HighlightLevel
 /** @brief 拾取粒度 */
 enum class PickMode
 {
-	Solid,  //!< 整个对象
+	Solid,  //!< 体
 	Face,   //!< 面
 	Edge,   //!< 边
-	Vertex  //!< 顶点
+	Vertex  //!< 点
 };
 
 CADPRACTICE_RENDER_NAMESPACE_END

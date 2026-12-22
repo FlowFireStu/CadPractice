@@ -112,6 +112,16 @@ EntityId SceneEditor::AddSphere(const Point3D& center, double radius)
 	return m_impl->AddShape(Geometry::MakeSphere(ToGeometryPoint(center), radius));
 }
 
+EntityId SceneEditor::AddLine(const Point3D& from, const Point3D& to)
+{
+	return m_impl->AddShape(Geometry::MakeLine(ToGeometryPoint(from), ToGeometryPoint(to)));
+}
+
+EntityId SceneEditor::AddRectangle(const Point3D& anchor, double sizeX, double sizeY)
+{
+	return m_impl->AddShape(Geometry::MakeRectangle(PlacementAt(anchor), sizeX, sizeY));
+}
+
 ImportStatus SceneEditor::ImportShapes(const std::string& path)
 {
 	Geometry::ReadResult result = Geometry::ReadShapeFile(path);
@@ -129,6 +139,8 @@ ImportStatus SceneEditor::ImportShapes(const std::string& path)
 
 void SceneEditor::RemoveSelected()
 {
+	// 只删以整个实体为目标的选中项；仅选中了子形状（如某个面、某条边）的实体跳过，
+	// 不能把"选中了实体的一部分"当成"选中了整个实体"。
 	const std::vector<EntityId> ids = m_impl->scene.GetSelectedEntityIds();
 
 	if (ids.empty())
