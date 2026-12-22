@@ -13,8 +13,10 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMessageBox>
+#include <QMetaObject>
 #include <QStatusBar>
 #include <QString>
+#include <QVariant>
 
 #include "Core/AppController.h"
 #include "Core/EntityId.h"
@@ -66,6 +68,7 @@ public:
 	void OnActionRedoTriggered();
 	void OnActionRemoveSelectedTriggered();
 	void OnActionOpenFileTriggered();
+	void OnActionSelectTriggered(QAction* action, bool checked);
 
 	void OnViewLeftButtonPressed(double displayX, double displayY);
 	void OnViewMouseMoved(double displayX, double displayY);
@@ -81,6 +84,9 @@ public:
 	/** @brief 清空选择，不改变选择模式 */
 	void CancelSelection();
 
+	void ShowCreationFailure();
+	void RequestRender();
+
 	/** @brief 所属窗口，供对话框与提示框指定父对象 */
 	QMainWindow* window = nullptr;
 
@@ -92,6 +98,9 @@ public:
 
 	/** @brief 选择模式的互斥动作组，未进入任何模式时全部未选中 */
 	QActionGroup* selectActions = nullptr;
+
+	/** @brief 已向事件循环投递重绘请求，避免同一轮多次全量渲染 */
+	bool renderPending = false;
 
 	std::shared_ptr<Core::AppController> controller;
 
@@ -124,10 +133,22 @@ MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController>
 	// 四种粒度互斥：动作组保证任一时刻至多一个被勾选
 	selectActions->setExclusive(true);
 	selectActions->setExclusionPolicy(QActionGroup::ExclusionPolicy::ExclusiveOptional);
-	selectActions->addAction(ui->actionSelectVertex);
-	selectActions->addAction(ui->actionSelectEdge);
-	selectActions->addAction(ui->actionSelectFace);
-	selectActions->addAction(ui->actionSelectSolid);
+
+	const std::pair<QAction*, Core::SelectionMode> modeActions[]
+	{
+		{ ui->actionSelectVertex, Core::SelectionMode::Vertex },
+		{ ui->actionSelectEdge, Core::SelectionMode::Edge },
+		{ ui->actionSelectFace, Core::SelectionMode::Face },
+		{ ui->actionSelectSolid, Core::SelectionMode::Solid },
+	};
+
+	for (const auto& entry : modeActions)
+	{
+		QAction* action = entry.first;
+		action->setData(static_cast<int>(entry.second));
+		selectActions->addAction(action);
+		connect(action, &QAction::triggered, window, [this, action](bool checked) { OnActionSelectTriggered(action, checked); });
+	}
 
 	connect(ui->actionOpenFile, &QAction::triggered, window, [this] { OnActionOpenFileTriggered(); });
 	connect(ui->actionAddBox, &QAction::triggered, window, [this] { OnActionAddBoxTriggered(); });
@@ -138,10 +159,6 @@ MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController>
 	connect(ui->actionRedo, &QAction::triggered, window, [this] { OnActionRedoTriggered(); });
 	connect(ui->actionRemoveSelected, &QAction::triggered, window, [this] { OnActionRemoveSelectedTriggered(); });
 	connect(ui->actionCancelSelection, &QAction::triggered, window, [this] { CancelSelection(); });
-	connect(ui->actionSelectVertex, &QAction::triggered, window, [this] { EnterSelectionMode(Core::SelectionMode::Vertex); });
-	connect(ui->actionSelectEdge, &QAction::triggered, window, [this] { EnterSelectionMode(Core::SelectionMode::Edge); });
-	connect(ui->actionSelectFace, &QAction::triggered, window, [this] { EnterSelectionMode(Core::SelectionMode::Face); });
-	connect(ui->actionSelectSolid, &QAction::triggered, window, [this] { EnterSelectionMode(Core::SelectionMode::Solid); });
 	connect(ui->actionExitSelectionMode, &QAction::triggered, window, [this] { EnterSelectionMode(Core::SelectionMode::None); });
 	connect(view, &View::RenderView::leftButtonPressed, window, [this](double displayX, double displayY) { OnViewLeftButtonPressed(displayX, displayY); });
 	connect(view, &View::RenderView::mouseMoved, window, [this](double displayX, double displayY) { OnViewMouseMoved(displayX, displayY); });
@@ -155,6 +172,7 @@ MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController>
 	connect(bridge.get(), &SignalBridge::undoStateChanged, window, [this] { OnUndoStateChanged(); });
 
 	// 启动时按当前状态初始化一次，此后的变化全部走信号
+	OnSelectionModeChanged();
 	OnSelectionChanged();
 	OnHoverChanged();
 	OnEntitiesChanged();
@@ -170,7 +188,11 @@ void MainWindow::Impl::OnActionAddBoxTriggered()
 	if (dialog.exec() != QDialog::Accepted)
 		return;
 
-	controller->GetSceneEditor().AddBox(dialog.Anchor(), dialog.Size());
+	Core::EntityId id = controller->GetSceneEditor().AddBox(dialog.Anchor(), dialog.Size());
+	if (id == 0)
+	{
+		ShowCreationFailure();
+	}
 }
 
 void MainWindow::Impl::OnActionAddCylinderTriggered()
@@ -180,7 +202,11 @@ void MainWindow::Impl::OnActionAddCylinderTriggered()
 	if (dialog.exec() != QDialog::Accepted)
 		return;
 
-	controller->GetSceneEditor().AddCylinder(dialog.Anchor(), dialog.Radius(), dialog.Height());
+	Core::EntityId id = controller->GetSceneEditor().AddCylinder(dialog.Anchor(), dialog.Radius(), dialog.Height());
+	if (id == 0)
+	{
+		ShowCreationFailure();
+	}
 }
 
 void MainWindow::Impl::OnActionAddSphereTriggered()
@@ -190,7 +216,11 @@ void MainWindow::Impl::OnActionAddSphereTriggered()
 	if (dialog.exec() != QDialog::Accepted)
 		return;
 
-	controller->GetSceneEditor().AddSphere(dialog.Center(), dialog.Radius());
+	Core::EntityId id = controller->GetSceneEditor().AddSphere(dialog.Center(), dialog.Radius());
+	if (id == 0)
+	{
+		ShowCreationFailure();
+	}
 }
 
 void MainWindow::Impl::OnActionClearAllTriggered()
@@ -232,20 +262,24 @@ void MainWindow::Impl::OnActionOpenFileTriggered()
 	}
 }
 
+void MainWindow::Impl::OnActionSelectTriggered(QAction* action, bool checked)
+{
+	if (!checked)
+	{
+		EnterSelectionMode(Core::SelectionMode::None);
+		return;
+	}
+
+	EnterSelectionMode(static_cast<Core::SelectionMode>(action->data().toInt()));
+}
+
 void MainWindow::Impl::OnViewLeftButtonPressed(double displayX, double displayY)
 {
-	// 未进入任何选择模式时左键不产生任何效果
-	if (controller->GetSceneEditor().GetSelectionMode() == Core::SelectionMode::None)
-		return;
-
 	controller->GetSceneEditor().SelectAt(displayX, displayY);
 }
 
 void MainWindow::Impl::OnViewMouseMoved(double displayX, double displayY)
 {
-	if (controller->GetSceneEditor().GetSelectionMode() == Core::SelectionMode::None)
-		return;
-
 	// 每次都拾取，由场景判断悬停目标是否改变；变了才发信号，重绘随之发生
 	controller->GetSceneEditor().HoverAt(displayX, displayY);
 }
@@ -258,17 +292,13 @@ void MainWindow::Impl::OnViewMouseLeft()
 void MainWindow::Impl::OnSelectionModeChanged()
 {
 	const Core::SelectionMode mode = controller->GetSceneEditor().GetSelectionMode();
-	const bool active = mode != Core::SelectionMode::None;
 
-	if (!active)
+	for (QAction* action : selectActions->actions())
 	{
-		for (QAction* action : selectActions->actions())
-		{
-			action->setChecked(false);
-		}
+		action->setChecked(action->data().toInt() == static_cast<int>(mode));
 	}
 
-	view->SetCursorShape(active ? Qt::CrossCursor : Qt::ArrowCursor);
+	view->SetCursorShape(mode == Core::SelectionMode::None ? Qt::ArrowCursor : Qt::CrossCursor);
 
 	switch (mode)
 	{
@@ -292,7 +322,7 @@ void MainWindow::Impl::OnSelectionModeChanged()
 
 void MainWindow::Impl::OnHoverChanged()
 {
-	view->Render();
+	RequestRender();
 }
 
 void MainWindow::Impl::OnSelectionChanged()
@@ -316,7 +346,7 @@ void MainWindow::Impl::OnSelectionChanged()
 		ui->statusBar->showMessage(MainWindow::tr("已选中 %1 个实体").arg(selected.size()));
 	}
 
-	view->Render();
+	RequestRender();
 }
 
 void MainWindow::Impl::OnEntitiesChanged()
@@ -325,7 +355,7 @@ void MainWindow::Impl::OnEntitiesChanged()
 
 	ui->actionClearAll->setEnabled(editor.GetEntityCount() > 0);
 	editor.FitView();
-	view->Render();
+	RequestRender();
 }
 
 void MainWindow::Impl::OnUndoStateChanged()
@@ -344,6 +374,23 @@ void MainWindow::Impl::EnterSelectionMode(Core::SelectionMode mode)
 void MainWindow::Impl::CancelSelection()
 {
 	controller->GetSceneEditor().ClearSelection();
+}
+
+void MainWindow::Impl::ShowCreationFailure()
+{
+	QMessageBox::warning(window, MainWindow::tr("创建失败"), MainWindow::tr("无法创建几何体，请检查输入的尺寸与位置。"));
+}
+
+void MainWindow::Impl::RequestRender()
+{
+	if (renderPending)
+		return;
+
+	renderPending = true;
+	QMetaObject::invokeMethod(window, [this] {
+		renderPending = false;
+		view->Render();
+	}, Qt::QueuedConnection);
 }
 
 MainWindow::MainWindow(QWidget* parent)

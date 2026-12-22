@@ -26,6 +26,9 @@ public:
 	/** @brief 右键是否处于按下拖拽状态 */
 	bool IsRotating() const;
 
+	/** @brief 清除旋转状态，用于失焦等收不到右键抬起的情形 */
+	void ResetRotating();
+
 private:
 	/** @brief 右键按住期间为真。比基类的 State 更粗：旋转与否只需知道是否在拖拽 */
 	bool rotating = false;

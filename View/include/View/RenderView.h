@@ -85,6 +85,9 @@ signals:
 	/** @brief 鼠标离开渲染区 */
 	void mouseLeft();
 
+protected:
+	bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
 	class Impl;
 	std::unique_ptr<Impl> m_impl;

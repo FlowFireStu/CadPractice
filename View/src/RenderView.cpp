@@ -1,6 +1,7 @@
 #include "View/RenderView.h"
 
 #include <QCursor>
+#include <QEvent>
 #include <QVBoxLayout>
 
 #include <QVTKOpenGLNativeWidget.h>
@@ -85,6 +86,12 @@ RenderView::Impl::Impl(RenderView* renderView, vtkRenderer* renderer)
 	vtkWidget = new QVTKOpenGLNativeWidget(view);
 	vtkWidget->setRenderWindow(renderWindow);
 	layout->addWidget(vtkWidget);
+	vtkWidget->installEventFilter(view);
+
+	if (view->window() != nullptr)
+	{
+		view->window()->installEventFilter(view);
+	}
 
 	vtkRenderWindowInteractor* interactor = renderWindow->GetInteractor();
 
@@ -203,6 +210,25 @@ void RenderView::SetCursorShape(Qt::CursorShape shape)
 void RenderView::InstallKeyEventFilter(QObject* filter)
 {
 	m_impl->vtkWidget->installEventFilter(filter);
+}
+
+bool RenderView::eventFilter(QObject* watched, QEvent* event)
+{
+	if (m_impl == nullptr)
+		return QWidget::eventFilter(watched, event);
+
+	if (event->type() == QEvent::FocusOut || event->type() == QEvent::WindowDeactivate)
+	{
+		vtkRenderWindowInteractor* interactor = m_impl->vtkWidget->renderWindow()->GetInteractor();
+		SelectionStyle* style = GetSelectionStyle(interactor);
+
+		if (style != nullptr)
+		{
+			style->ResetRotating();
+		}
+	}
+
+	return QWidget::eventFilter(watched, event);
 }
 
 CADPRACTICE_VIEW_NAMESPACE_END

@@ -18,13 +18,21 @@ void SelectionStyle::OnRightButtonDown()
 
 void SelectionStyle::OnRightButtonUp()
 {
-	vtkInteractorStyleTrackballCamera::OnLeftButtonUp();
-	rotating = false;
+	ResetRotating();
 }
 
 bool SelectionStyle::IsRotating() const
 {
 	return rotating;
 };
+
+void SelectionStyle::ResetRotating()
+{
+	if (!rotating)
+		return;
+
+	rotating = false;
+	vtkInteractorStyleTrackballCamera::OnLeftButtonUp();
+}
 
 CADPRACTICE_VIEW_NAMESPACE_END
