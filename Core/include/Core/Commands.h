@@ -86,4 +86,31 @@ private:
 	std::map<EntityId, std::unique_ptr<Entity>> m_entities;
 };
 
+/**
+ * @brief 替换一批场景中的同标识实体，一次执行、一步撤销
+ *
+ * 只负责把新实体换入、把旧实体收回；新形状怎么算由业务层决定。
+ * 命令只持有实体，不认识平移、旋转等具体变换。
+ */
+class CADPRACTICE_CORE_API ReplaceEntitiesCommand final : public Command
+{
+public:
+	/**
+	 * @brief 构造命令
+	 * @param scene 目标场景，本命令只使用不拥有
+	 * @param entities 替换后的实体，按标识替换场景中已有的同标识实体；不存在的标识跳过
+	 */
+	ReplaceEntitiesCommand(Scene& scene, std::map<EntityId, std::unique_ptr<Entity>> entities);
+	~ReplaceEntitiesCommand() override;
+
+	bool Execute() override;
+	void Undo() override;
+	void Redo() override;
+
+private:
+	Scene& m_scene;
+	std::map<EntityId, std::unique_ptr<Entity>> m_newEntities;
+	std::map<EntityId, std::unique_ptr<Entity>> m_oldEntities;
+};
+
 CADPRACTICE_CORE_NAMESPACE_END

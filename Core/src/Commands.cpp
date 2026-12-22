@@ -87,4 +87,53 @@ void RemoveEntitiesCommand::Redo()
 	Execute();
 }
 
+ReplaceEntitiesCommand::ReplaceEntitiesCommand(Scene& scene, std::map<EntityId, std::unique_ptr<Entity>> entities)
+	: m_scene(scene)
+	, m_newEntities(std::move(entities))
+{
+}
+
+ReplaceEntitiesCommand::~ReplaceEntitiesCommand() = default;
+
+bool ReplaceEntitiesCommand::Execute()
+{
+	// 只替换场景里确实存在的实体；不存在的标识跳过，避免凭空插入
+	for (auto it = m_newEntities.begin(); it != m_newEntities.end();)
+	{
+		if (m_scene.GetEntity(it->first) == nullptr)
+		{
+			it = m_newEntities.erase(it);
+		}
+		else
+		{
+			++it;
+		}
+	}
+
+	if (m_newEntities.empty())
+		return false;
+
+	m_oldEntities = m_scene.ReplaceEntities(std::move(m_newEntities));
+	m_newEntities.clear();
+	return !m_oldEntities.empty();
+}
+
+void ReplaceEntitiesCommand::Undo()
+{
+	if (m_oldEntities.empty())
+		return;
+
+	m_newEntities = m_scene.ReplaceEntities(std::move(m_oldEntities));
+	m_oldEntities.clear();
+}
+
+void ReplaceEntitiesCommand::Redo()
+{
+	if (m_newEntities.empty())
+		return;
+
+	m_oldEntities = m_scene.ReplaceEntities(std::move(m_newEntities));
+	m_newEntities.clear();
+}
+
 CADPRACTICE_CORE_NAMESPACE_END

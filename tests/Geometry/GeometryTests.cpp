@@ -1,12 +1,19 @@
+#include <cmath>
 #include <utility>
 
 #include <doctest/doctest.h>
+
+#include <BRepBndLib.hxx>
+#include <Bnd_Box.hxx>
 
 #include "Geometry/Direction.h"
 #include "Geometry/Placement.h"
 #include "Geometry/Point.h"
 #include "Geometry/PrimitiveFactory.h"
 #include "Geometry/Shape.h"
+#include "Geometry/Transform.h"
+#include "Geometry/Vector.h"
+#include "Geometry/detail/OcctShapeAccess.h"
 
 namespace
 {
@@ -16,6 +23,28 @@ namespace
 			Geometry::Point{ 0.0, 0.0, 0.0 },
 			Geometry::Direction(0.0, 0.0, 1.0),
 			Geometry::Direction(1.0, 0.0, 0.0));
+	}
+
+	void CheckBounds(const Geometry::Shape& shape, double xmin, double ymin, double zmin, double xmax, double ymax, double zmax)
+	{
+		Bnd_Box box;
+		BRepBndLib::Add(Geometry::ShapeAccess::GetOcctShape(shape), box);
+		REQUIRE_MESSAGE(!box.IsVoid(), "非空形状应有包围盒");
+
+		double x1 = 0.0;
+		double y1 = 0.0;
+		double z1 = 0.0;
+		double x2 = 0.0;
+		double y2 = 0.0;
+		double z2 = 0.0;
+		box.Get(x1, y1, z1, x2, y2, z2);
+
+		CHECK_MESSAGE(std::abs(x1 - xmin) < 1e-6, "包围盒 xmin 应为 " << xmin << "，实为 " << x1);
+		CHECK_MESSAGE(std::abs(y1 - ymin) < 1e-6, "包围盒 ymin 应为 " << ymin << "，实为 " << y1);
+		CHECK_MESSAGE(std::abs(z1 - zmin) < 1e-6, "包围盒 zmin 应为 " << zmin << "，实为 " << z1);
+		CHECK_MESSAGE(std::abs(x2 - xmax) < 1e-6, "包围盒 xmax 应为 " << xmax << "，实为 " << x2);
+		CHECK_MESSAGE(std::abs(y2 - ymax) < 1e-6, "包围盒 ymax 应为 " << ymax << "，实为 " << y2);
+		CHECK_MESSAGE(std::abs(z2 - zmax) < 1e-6, "包围盒 zmax 应为 " << zmax << "，实为 " << z2);
 	}
 }
 
@@ -54,4 +83,28 @@ TEST_CASE("Geometry.MovedShapeStaysValid")
 
 	// 再次查询移动源，确认置空后仍可安全调用
 	CHECK_MESSAGE(source.IsEmpty(), "再次查询移动源不应崩溃");
+}
+
+TEST_CASE("Geometry.TranslateMovesShape")
+{
+	const Geometry::Shape box = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+	REQUIRE_MESSAGE(!box.IsEmpty(), "原形状应有效");
+
+	const Geometry::Shape moved = Geometry::Translate(box, Geometry::Vector(5.0, 6.0, 7.0));
+	REQUIRE_MESSAGE(!moved.IsEmpty(), "平移结果不应为空");
+	CHECK_MESSAGE(moved.GetType() == Geometry::ShapeType::Solid, "平移后仍应为实体");
+
+	CheckBounds(box, 0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+	CheckBounds(moved, 5.0, 6.0, 7.0, 15.0, 16.0, 17.0);
+}
+
+TEST_CASE("Geometry.TranslateEmptyOrZero")
+{
+	const Geometry::Shape empty = Geometry::MakeBox(UnitPlacement(), 0.0, 10.0, 10.0);
+	CHECK_MESSAGE(Geometry::Translate(empty, Geometry::Vector(1.0, 2.0, 3.0)).IsEmpty(), "空形状平移后仍为空");
+
+	const Geometry::Shape box = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+	const Geometry::Shape same = Geometry::Translate(box, Geometry::Vector());
+	CHECK_MESSAGE(!same.IsEmpty(), "零位移不应产生空形状");
+	CheckBounds(same, 0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
 }

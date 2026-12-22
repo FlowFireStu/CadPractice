@@ -11,6 +11,8 @@ add_library(UserInterface SHARED
 	src/PrimitiveDialogs.h
 	src/SignalBridge.cpp
 	src/SignalBridge.h
+	src/TransformDialog.cpp
+	src/TransformDialog.h
 )
 
 target_include_directories(UserInterface PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

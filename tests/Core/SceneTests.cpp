@@ -369,3 +369,69 @@ TEST_CASE("Render.RenderTargetIsUniqueKey")
 	CHECK(levels.size() == 2);
 	CHECK(levels.at(whole) == 3);
 }
+
+TEST_CASE("Scene.TranslateEntitiesUndoRedo")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId first = AddTestBox(sceneEditor, 0.0);
+	const Core::EntityId second = AddTestBox(sceneEditor, 200.0);
+	REQUIRE(first != 0);
+	REQUIRE(second != 0);
+
+	const Core::Entity* firstBefore = scene.GetEntity(first);
+	const Core::Entity* secondBefore = scene.GetEntity(second);
+	REQUIRE(firstBefore != nullptr);
+	REQUIRE(secondBefore != nullptr);
+
+	int entityChanges = 0;
+	appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
+
+	sceneEditor.TranslateEntities({ first, second }, Core::Vector3D{ 10.0, 20.0, 30.0 });
+
+	const Core::Entity* firstAfter = scene.GetEntity(first);
+	const Core::Entity* secondAfter = scene.GetEntity(second);
+	CHECK(scene.GetEntityIds() == std::vector<Core::EntityId>{ first, second });
+	REQUIRE(firstAfter != nullptr);
+	REQUIRE(secondAfter != nullptr);
+	CHECK_MESSAGE(firstAfter != firstBefore, "平移应替换为新实体");
+	CHECK_MESSAGE(secondAfter != secondBefore, "平移应替换为新实体");
+	CHECK_MESSAGE(entityChanges == 1, ("批量平移只应发一次实体变化信号，实为 " + std::to_string(entityChanges)));
+	CheckCounts(scene, renderer, 2, "平移后");
+
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntity(first) == firstBefore, "撤销应恢复原实体");
+	CHECK_MESSAGE(scene.GetEntity(second) == secondBefore, "撤销应恢复原实体");
+	CheckCounts(scene, renderer, 2, "撤销平移后");
+
+	sceneEditor.Redo();
+	CHECK_MESSAGE(scene.GetEntity(first) == firstAfter, "重做应恢复平移后的实体");
+	CHECK_MESSAGE(scene.GetEntity(second) == secondAfter, "重做应恢复平移后的实体");
+	CheckCounts(scene, renderer, 2, "重做平移后");
+}
+
+TEST_CASE("Scene.TranslateNoOpNotPushed")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId id = AddTestBox(sceneEditor);
+	REQUIRE(id != 0);
+
+	const Core::Entity* before = scene.GetEntity(id);
+	REQUIRE(before != nullptr);
+
+	sceneEditor.TranslateEntities({ id }, Core::Vector3D{});
+	CHECK_MESSAGE(scene.GetEntity(id) == before, "零位移不应替换实体");
+
+	sceneEditor.TranslateEntities({ 999999 }, Core::Vector3D{ 1.0, 0.0, 0.0 });
+	CHECK_MESSAGE(scene.GetEntity(id) == before, "不存在的标识不应影响现有实体");
+
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntityCount() == 0, "空转平移不应入撤销栈，撤销一次应回到添加前");
+}

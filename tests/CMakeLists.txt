@@ -48,6 +48,7 @@ cadpractice_add_doctest_test(GeometryTests
 	Geometry/GeometryTests.cpp
 )
 target_link_libraries(GeometryTests PRIVATE Geometry)
+target_link_libraries(GeometryTests PRIVATE TKTopAlgo TKMath TKBRep)
 
 cadpractice_add_doctest_test(SceneTests
 	Core/SceneTests.cpp

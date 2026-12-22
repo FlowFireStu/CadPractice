@@ -61,17 +61,19 @@ public:
 	std::vector<EntityId> AddShapes(const std::vector<Geometry::Shape>& shapes);
 
 	/**
-	 * @brief 按指定标识放回实体并挂载渲染，用于撤销回填
+	 * @brief 按指定标识替换实体并挂载渲染
 	 * @param id 原标识，已存在时先移除原有实体
 	 * @param entity 实体，所有权转移给场景
+	 * @return 被替换下来的旧实体；该标识原本不存在时为空
 	 */
-	void ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity);
+	std::unique_ptr<Entity> ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity);
 
 	/**
-	 * @brief 批量放回实体并挂载渲染，只通知一次实体集合变化，用于批量撤销
-	 * @param entities 标识与实体的配对，所有权转移给场景
+	 * @brief 批量替换实体并挂载渲染，只通知一次实体集合变化
+	 * @param entities 标识与实体的配对，所有权转移给场景；空指针条目跳过
+	 * @return 被替换下来的旧实体，按标识升序；原本不存在的标识不进入返回值
 	 */
-	void ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities);
+	std::map<EntityId, std::unique_ptr<Entity>> ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities);
 
 	/**
 	 * @brief 取出实体并摘除渲染
@@ -86,6 +88,13 @@ public:
 	 * @return 标识与实体的配对，按标识升序
 	 */
 	std::map<EntityId, std::unique_ptr<Entity>> TakeEntities(const std::vector<EntityId>& ids);
+
+	/**
+	 * @brief 按标识取实体
+	 * @param id 实体标识
+	 * @return 实体指针；标识不存在时为空。不得缓存，实体被移除或替换后即失效
+	 */
+	const Entity* GetEntity(EntityId id) const;
 
 	/** @brief 取全部实体标识，按升序 */
 	std::vector<EntityId> GetEntityIds() const;

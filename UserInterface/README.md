@@ -18,7 +18,7 @@
 
 | 信号 | 界面反应 |
 |---|---|
-| `selectionChanged` | 状态栏文案、删除选中菜单置灰、重绘 |
+| `selectionChanged` | 状态栏文案、删除/平移选中菜单置灰、重绘 |
 | `entitiesChanged` | 清空菜单置灰、重绘 |
 | `undoStateChanged` | 撤销与重做菜单置灰（不重绘） |
 
@@ -54,6 +54,7 @@ Esc 的语义是"取消当前操作"，取消选中只是它当前唯一能做�
 |---|---|
 | `src/ParameterDialog.h` / `.cpp` | 基类，管布局、确定取消按钮、以及"尺寸必须为正"的置灰逻辑；另有 `PointField` / `SizeField` 两个具名字段组 |
 | `src/PrimitiveDialogs.h` / `.cpp` | `BoxDialog` / `CylinderDialog` / `SphereDialog` / `LineDialog` / `RectangleDialog` 五个派生类 |
+| `src/TransformDialog.h` / `.cpp` | `TranslateDialog`，输入三轴位移，交出 `Core::Vector3D` |
 
 **对交出 DTO，不交出下标**：`BoxDialog::Anchor()` 返回 `Core::Point3D`，`Size()` 返回 `Core::Size3D`。调用点因此不出现 `values[3]` 这类写法——把 x/y/z 顺序写错在类型上就不可能。
 
@@ -72,6 +73,10 @@ Esc 的语义是"取消当前操作"，取消选中只是它当前唯一能做�
 只删以整个实体为目标选中的项：仅选中了某个面/边/点的实体跳过，不产生撤销步；独立线段/矩形被选中时目标就是它自身，照常删除。
 
 界面上没有"输入序号删除"这类入口，`Scene` 与 `UserInterface` 都不需要把标识暴露给用户。
+
+### 平移走选中集合
+
+平移入口是「编辑 → 平移选中的几何体」（Ctrl+T）：输入世界坐标三轴位移后调用 `SceneEditor::TranslateSelected`；未选中时菜单置灰。与删除一样只作用于整实体选中项，整批一条命令、一步撤销，变换后选中态清空。
 
 ### 传递渲染器的原因
 

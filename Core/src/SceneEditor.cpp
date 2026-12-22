@@ -1,16 +1,21 @@
 #include "Core/SceneEditor.h"
 
+#include <map>
+#include <memory>
 #include <utility>
 
 #include "Core/AppSignals.h"
 #include "Core/Commands.h"
 #include "Core/Scene.h"
+#include "Entity.h"
 #include "Geometry/Direction.h"
 #include "Geometry/Placement.h"
 #include "Geometry/Point.h"
 #include "Geometry/PrimitiveFactory.h"
 #include "Geometry/Shape.h"
 #include "Geometry/ShapeReader.h"
+#include "Geometry/Transform.h"
+#include "Geometry/Vector.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 
@@ -157,6 +162,40 @@ void SceneEditor::RemoveAll()
 		return;
 
 	Apply(std::make_unique<RemoveEntitiesCommand>(m_impl->scene, ids));
+}
+
+void SceneEditor::TranslateSelected(const Vector3D& delta)
+{
+	TranslateEntities(m_impl->scene.GetSelectedEntityIds(), delta);
+}
+
+void SceneEditor::TranslateEntities(const std::vector<EntityId>& ids, const Vector3D& delta)
+{
+	const Geometry::Vector offset(delta.x, delta.y, delta.z);
+	if (ids.empty() || offset.IsZero())
+		return;
+
+	std::map<EntityId, std::unique_ptr<Entity>> replacements;
+
+	for (const EntityId id : ids)
+	{
+		const Entity* entity = m_impl->scene.GetEntity(id);
+		if (entity == nullptr)
+			continue;
+
+		Geometry::Shape shape = Geometry::Translate(entity->GetShape(), offset);
+		if (shape.IsEmpty())
+			continue;
+
+		auto replacement = std::make_unique<Entity>(std::move(shape));
+		replacement->SetVisible(entity->IsVisible());
+		replacements.emplace(id, std::move(replacement));
+	}
+
+	if (replacements.empty())
+		return;
+
+	Apply(std::make_unique<ReplaceEntitiesCommand>(m_impl->scene, std::move(replacements)));
 }
 
 void SceneEditor::SetSelectionMode(SelectionMode mode)

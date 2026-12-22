@@ -56,6 +56,7 @@
     <addaction name="separator"/>
     <addaction name="actionCancelSelection"/>
     <addaction name="actionRemoveSelected"/>
+    <addaction name="actionTranslateSelected"/>
    </widget>
    <widget class="QMenu" name="menuSelect">
     <property name="title">
@@ -154,6 +155,14 @@
    </property>
    <property name="shortcut">
     <string>Del</string>
+   </property>
+  </action>
+  <action name="actionTranslateSelected">
+   <property name="text">
+    <string>平移选中的几何体</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+T</string>
    </property>
   </action>
   <action name="actionSelectVertex">

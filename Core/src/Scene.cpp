@@ -301,13 +301,14 @@ std::vector<EntityId> Scene::AddShapes(const std::vector<Geometry::Shape>& shape
 	return ids;
 }
 
-void Scene::ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity)
+std::unique_ptr<Entity> Scene::ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity)
 {
 	if (entity == nullptr)
-		return;
+		return nullptr;
 
 	const auto it = m_impl->records.find(id);
 	const bool wasSelected = it != m_impl->records.end() && !it->second.selected.empty();
+	std::unique_ptr<Entity> replaced = m_impl->TakeRecord(id);
 
 	m_impl->InsertRecord(id, std::move(entity));
 	m_impl->appSignals.entitiesChanged.Emit();
@@ -317,12 +318,16 @@ void Scene::ReplaceEntity(EntityId id, std::unique_ptr<Entity> entity)
 	{
 		m_impl->appSignals.selectionChanged.Emit();
 	}
+
+	return replaced;
 }
 
-void Scene::ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities)
+std::map<EntityId, std::unique_ptr<Entity>> Scene::ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities)
 {
+	std::map<EntityId, std::unique_ptr<Entity>> replaced;
+
 	if (entities.empty())
-		return;
+		return replaced;
 
 	bool inserted = false;
 	bool replacedSelected = false;
@@ -333,7 +338,11 @@ void Scene::ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities
 			continue;
 
 		const auto it = m_impl->records.find(entry.first);
-		replacedSelected = replacedSelected || (it != m_impl->records.end() && !it->second.selected.empty());
+		if (it != m_impl->records.end())
+		{
+			replacedSelected = replacedSelected || !it->second.selected.empty();
+			replaced.emplace(entry.first, m_impl->TakeRecord(entry.first));
+		}
 
 		m_impl->InsertRecord(entry.first, std::move(entry.second));
 		inserted = true;
@@ -348,6 +357,8 @@ void Scene::ReplaceEntities(std::map<EntityId, std::unique_ptr<Entity>> entities
 	{
 		m_impl->appSignals.selectionChanged.Emit();
 	}
+
+	return replaced;
 }
 
 std::unique_ptr<Entity> Scene::TakeEntity(EntityId id)
@@ -397,6 +408,16 @@ std::map<EntityId, std::unique_ptr<Entity>> Scene::TakeEntities(const std::vecto
 	}
 
 	return entities;
+}
+
+const Entity* Scene::GetEntity(EntityId id) const
+{
+	const auto it = m_impl->records.find(id);
+
+	if (it == m_impl->records.end())
+		return nullptr;
+
+	return it->second.entity.get();
 }
 
 std::vector<EntityId> Scene::GetEntityIds() const

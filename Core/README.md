@@ -154,6 +154,8 @@ class Entity
 
 其余两个批量接口入参是**标识列表**（`std::vector<EntityId>`），与两个 getter 同型，查询结果可直接喂给批量操作；返回与回填是**标识到实体的配对**（`std::map`），按标识有序，撤销时无需重排。列表的顺序对调用方无意义，不存在的与重复的标识都被忽略。
 
+`ReplaceEntities` 返回被替换下来的旧实体（按标识升序；原本不存在的标识不进入返回值，空指针条目跳过），单数版 `ReplaceEntity` 同样返回旧实体或空。`GetEntity(id)` 是只读查询：不存在返回空，返回的指针不得缓存（实体被移除或替换后失效）；要转移所有权仍用 `TakeEntities`。
+
 **单数与复数不是重复**。一对一的按标识访问与按标识集合访问都是必需入口，前者让调用方只操作真正需要的那一个对象，后者让一次操作只发一次信号。两者共用 `Impl::TakeRecord` / `InsertRecord`，内部实现没有重复。只有当复数版能完全顶替单数版、且单数版已无调用方时，那个单数版才是死代码——判断依据是**调用方的真实参数个数**，不是"为了整齐"。
 
 
@@ -168,12 +170,13 @@ class Entity
 | `CommandStack` | **内部头** | 只认识 `Command`，按顺序保存 |
 | `AddShapesCommand` | 公共头 | 把给定形状加入场景 |
 | `RemoveEntitiesCommand` | 公共头 | 认识 `Scene`，按标识移除 |
+| `ReplaceEntitiesCommand` | 公共头 | 认识 `Scene`，按标识用替换后的实体换回旧实体 |
 | `SceneEditor` | 公共头 | 业务决策：朝向约定、参数转换、文件读入 |
 | `Entity` | **内部头** | 只认识几何与自己的显隐状态，不认识渲染器与标识 |
 
 **框架与业务的分界**：`Command` 与 `CommandStack` 是通用设施，接口里不出现 `Scene`、`Entity` 或几何类型。命令自己持有它需要操作的东西，因此同一个栈可以服务任意业务。
 
-**命令只有两个类**。这不是"图省事"，而是把业务知识剥离之后的必然结果：命令只认识「形状」与「标识」，不认识长方体、不认识摆放、不认识文件。因此布尔运算、草图等将来产生的形状同样走 `AddShapesCommand`，不必新增命令类。
+**命令只有三个类**。这不是"图省事"，而是把业务知识剥离之后的必然结果：命令只认识「形状」「实体」与「标识」，不认识长方体、不认识摆放、不认识文件。因此布尔运算、草图等将来产生的形状同样走 `AddShapesCommand`，不必新增命令类；变换走 `ReplaceEntitiesCommand`——它不认识 `gp_Trsf`，撤销/重做靠新旧实体交换。
 
 **加业务动作**：在 `SceneEditor` 加一个方法，内部决定造什么、再 `Apply` 一个命令。**不要新建命令类**，除非它带来新的数据变更语义。
 
@@ -194,9 +197,11 @@ EntityId SceneEditor::AddCylinder(const Point3D& anchor, double radius, double h
 
 > 线段与矩形不是几何体而是草图图元，正式入口归 `规划.md` §2.9。业务层目前提供创建入口只为测试独立点/线/面的删除，见 `决策记录.md` §二十一。
 
-**跨层参数用 `GeometryData.h` 里的 DTO**（`Point3D` / `Size3D`），不用 `Geometry::Point`：窗口层的 include 路径里没有几何模块，公共头一旦按值或按引用出现几何类型，窗口层立刻 C1083。转换只在 `SceneEditor.cpp` 的 `ToGeometryPoint` 一处发生。
+**跨层参数用 `GeometryData.h` 里的 DTO**（`Point3D` / `Size3D` / `Vector3D`），不用 `Geometry::Point` / `Geometry::Vector`：窗口层的 include 路径里没有几何模块，公共头一旦按值或按引用出现几何类型，窗口层立刻 C1083。转换只在 `SceneEditor.cpp` 内发生（如 `ToGeometryPoint` 与平移里的向量构造）。
 
 **空形状不入场景**：`AddShape` 里先判 `IsEmpty()`，退化输入不会变成实体，也不产生撤销步。
+
+**平移**：`TranslateSelected` 只作用于以整个实体为目标选中的实体，按世界坐标增量调用 `Geometry::Translate`，新 `Entity` 继承原可见性后交给 `ReplaceEntitiesCommand`；零位移、无选中项不产生命令，替换会清空选中/悬停。
 
 ### 朝向是业务决策，在编辑器里给出
 
@@ -235,7 +240,7 @@ Geometry::Placement PlacementAt(const Point3D& anchor)
 | 边界 | 说明 |
 |---|---|
 | 线段与矩形是测试入口 | 长方体、圆柱、球、线段、矩形都由用户给尺寸与位置；线段与矩形不是几何体，正式草图图元归 `docs/dev/规划.md` §2.9，当前入口仅用于验证独立点/线/面删除，见 `docs/dev/决策记录.md` §二十一 |
-| 不能移动已有实体 | 形状不可原地修改，改位置要替换实体记录；需新增 `TransformEntitiesCommand`，已列为 `docs/dev/规划.md` §2.7c，**排在布尔之前** |
+| 变换只有平移 | 旋转、镜像尚未实现；见 `docs/dev/规划.md` §2.7c |
 | 无隐藏/显示开关 | 显隐状态已在 `Entity` 中，尚无 UI 入口 |
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；已确认不需要稳定，见 `docs/dev/规划.md` §2.3 |
 | 渲染器可被多场景共享，但当前只用了一个 | 代码已按共享正确实现，见上文 |

@@ -26,6 +26,7 @@
 #include "View/RenderView.h"
 #include "PrimitiveDialogs.h"
 #include "SignalBridge.h"
+#include "TransformDialog.h"
 #include "ui_MainWindow.h"
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
@@ -69,6 +70,7 @@ public:
 	void OnActionUndoTriggered();
 	void OnActionRedoTriggered();
 	void OnActionRemoveSelectedTriggered();
+	void OnActionTranslateSelectedTriggered();
 	void OnActionOpenFileTriggered();
 	void OnActionSelectTriggered(QAction* action, bool checked);
 
@@ -162,6 +164,7 @@ MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController>
 	connect(ui->actionUndo, &QAction::triggered, window, [this] { OnActionUndoTriggered(); });
 	connect(ui->actionRedo, &QAction::triggered, window, [this] { OnActionRedoTriggered(); });
 	connect(ui->actionRemoveSelected, &QAction::triggered, window, [this] { OnActionRemoveSelectedTriggered(); });
+	connect(ui->actionTranslateSelected, &QAction::triggered, window, [this] { OnActionTranslateSelectedTriggered(); });
 	connect(ui->actionCancelSelection, &QAction::triggered, window, [this] { CancelSelection(); });
 	connect(ui->actionExitSelectionMode, &QAction::triggered, window, [this] { EnterSelectionMode(Core::SelectionMode::None); });
 	connect(view, &View::RenderView::leftButtonPressed, window, [this](double displayX, double displayY) { OnViewLeftButtonPressed(displayX, displayY); });
@@ -275,6 +278,16 @@ void MainWindow::Impl::OnActionRemoveSelectedTriggered()
 	controller->GetSceneEditor().RemoveSelected();
 }
 
+void MainWindow::Impl::OnActionTranslateSelectedTriggered()
+{
+	TranslateDialog dialog(window);
+
+	if (dialog.exec() != QDialog::Accepted)
+		return;
+
+	controller->GetSceneEditor().TranslateSelected(dialog.Delta());
+}
+
 void MainWindow::Impl::OnActionOpenFileTriggered()
 {
 	const QString path = QFileDialog::getOpenFileName(
@@ -362,6 +375,7 @@ void MainWindow::Impl::OnSelectionChanged()
 	const std::vector<Core::EntitySummary> selected = controller->GetSceneEditor().GetSelectedEntitySummaries();
 
 	ui->actionRemoveSelected->setEnabled(!selected.empty());
+	ui->actionTranslateSelected->setEnabled(!selected.empty());
 
 	if (selected.empty())
 	{

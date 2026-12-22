@@ -22,6 +22,7 @@ add_library(Geometry SHARED
 	include/Geometry/PrimitiveFactory.h
 	include/Geometry/Shape.h
 	include/Geometry/ShapeReader.h
+	include/Geometry/Transform.h
 	include/Geometry/Vector.h
 	include/Geometry/detail/OcctShapeAccess.h
 	src/Direction.cpp
@@ -29,6 +30,7 @@ add_library(Geometry SHARED
 	src/PrimitiveFactory.cpp
 	src/Shape.cpp
 	src/ShapeReader.cpp
+	src/Transform.cpp
 	src/Vector.cpp
 )
 

@@ -113,6 +113,19 @@ public:
 	/** @brief 删除全部实体 */
 	void RemoveAll();
 
+	/**
+	 * @brief 将选中的实体按世界坐标增量平移，只选中了子形状的实体不参与
+	 * @param delta 世界坐标位移
+	 */
+	void TranslateSelected(const Vector3D& delta);
+
+	/**
+	 * @brief 按标识将一批实体按世界坐标增量平移
+	 * @param ids 实体标识，不存在的忽略
+	 * @param delta 世界坐标位移
+	 */
+	void TranslateEntities(const std::vector<EntityId>& ids, const Vector3D& delta);
+
 	// ---- 交互与取景：不进撤销历史 ----
 
 	/**
