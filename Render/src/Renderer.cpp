@@ -78,13 +78,11 @@ namespace
 	void ConfigurePickerMode(IVtkTools_ShapePicker* picker, Render::PickMode mode)
 	{
 		picker->SetSelectionMode(SM_Shape, false);
+		picker->SetSelectionMode(SM_Solid, false);
 		picker->SetSelectionMode(SM_Face, false);
 		picker->SetSelectionMode(SM_Edge, false);
 		picker->SetSelectionMode(SM_Vertex, false);
-		picker->SetSelectionMode(SM_Solid, false);
 
-		// 兜底的 SM_None 不能交给 SetSelectionMode(..., true)：引擎把未知模式当作
-		// TopAbs_SHAPE 建选择图元，传进去仍会整形状可拾。保持全部关闭即可。
 		const IVtk_SelectionMode target = ToVtkSelectionMode(mode);
 		if (target == SM_None)
 			return;
