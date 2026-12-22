@@ -58,10 +58,9 @@ namespace
 class SceneEditor::Impl
 {
 public:
-	Impl(SceneEditor& editor, Scene& scene, AppSignals& appSignals)
+	Impl(SceneEditor& editor, Scene& scene)
 		: editor(editor)
 		, scene(scene)
-		, appSignals(appSignals)
 	{
 	}
 
@@ -74,7 +73,6 @@ public:
 
 	SceneEditor& editor;
 	Scene& scene;
-	AppSignals& appSignals;
 };
 
 EntityId SceneEditor::Impl::AddShape(const Geometry::Shape& shape)
@@ -84,18 +82,16 @@ EntityId SceneEditor::Impl::AddShape(const Geometry::Shape& shape)
 
 	auto command = std::make_unique<AddShapesCommand>(scene, std::vector<Geometry::Shape>{ shape });
 
-	AddShapesCommand* added = command.get();
+	if (!editor.Apply(std::move(command)))
+		return 0;
 
-	editor.Apply(std::move(command));
-
-	const std::vector<EntityId> ids = added->GetEntityIds();
-
-	return ids.empty() ? 0 : ids.front();
+	const std::vector<EntityId> ids = scene.GetEntityIds();
+	return ids.empty() ? 0 : ids.back();
 }
 
 SceneEditor::SceneEditor(Scene& scene, AppSignals& appSignals)
 	: Editor(appSignals)
-	, m_impl(std::make_unique<Impl>(*this, scene, appSignals))
+	, m_impl(std::make_unique<Impl>(*this, scene))
 {
 }
 
@@ -125,7 +121,8 @@ ImportStatus SceneEditor::ImportShapes(const std::string& path)
 	if (status != ImportStatus::Success || result.shapes.empty())
 		return status == ImportStatus::Success ? ImportStatus::ParseFailed : status;
 
-	Apply(std::make_unique<AddShapesCommand>(m_impl->scene, std::move(result.shapes)));
+	if (!Apply(std::make_unique<AddShapesCommand>(m_impl->scene, std::move(result.shapes))))
+		return ImportStatus::ApplyFailed;
 
 	return ImportStatus::Success;
 }

@@ -41,6 +41,8 @@ namespace
 			return MainWindow::tr("不支持该文件格式，目前只支持 STEP 与 IGES。");
 		case Core::ImportStatus::ParseFailed:
 			return MainWindow::tr("文件解析失败，可能已损坏或版本不受支持。");
+		case Core::ImportStatus::ApplyFailed:
+			return MainWindow::tr("无法将形状加入场景。");
 		case Core::ImportStatus::Success:
 			break;
 		}

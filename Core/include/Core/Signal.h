@@ -17,9 +17,6 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
  *
  * 连接只保存处理函数，不检测订阅方寿命：订阅方必须在自身析构时断开，
  * 否则信号发射时会调用已销毁对象。连接句柄在信号销毁后失效。
- *
- * 发射期间可以断开连接：内部遍历处理函数表的副本，不做重入保护，
- * 无限递归由处理函数自己避免（改状态前先判断是否真的需要改）。
  */
 class CADPRACTICE_CORE_API Signal
 {
@@ -35,10 +32,10 @@ public:
 
 	/**
 	 * @brief 注册处理函数
-	 * @param handler 处理函数，不得在内部修改信号所属对象的状态
+	 * @param fun 处理函数，不得在内部修改信号所属对象的状态
 	 * @return 连接句柄，用于断开
 	 */
-	ConnectionId Connect(std::function<void()> handler);
+	ConnectionId Connect(std::function<void()> fun);
 
 	/**
 	 * @brief 断开连接

@@ -46,9 +46,9 @@ bool Editor::CanRedo() const
 	return m_impl->commandStack.CanRedo();
 }
 
-void Editor::Apply(std::unique_ptr<Command> command)
+bool Editor::Apply(std::unique_ptr<Command> command)
 {
-	m_impl->commandStack.Execute(std::move(command));
+	return m_impl->commandStack.Execute(std::move(command));
 }
 
 CADPRACTICE_CORE_NAMESPACE_END

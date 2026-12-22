@@ -49,8 +49,11 @@ protected:
 	/**
 	 * @brief 执行一条命令并入栈
 	 * @param command 命令，所有权转移给本对象
+	 * @return 命令是否执行并改变了业务状态；命令为空或空转时为 false
+	 *
+	 * 返回 true 不保证命令留在历史里：命令栈容量为 0 时执行后即被丢弃。
 	 */
-	void Apply(std::unique_ptr<Command> command);
+	bool Apply(std::unique_ptr<Command> command);
 
 private:
 	class Impl;

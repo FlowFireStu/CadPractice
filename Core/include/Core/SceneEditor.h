@@ -32,7 +32,8 @@ enum class ImportStatus
 	Success,           //!< 导入成功，形状已入场景
 	FileNotFound,      //!< 文件不存在或不可读
 	UnsupportedFormat, //!< 扩展名不在支持范围内
-	ParseFailed        //!< 解析失败，或文件里没有可用的形状
+	ParseFailed,       //!< 解析失败，或文件里没有可用的形状
+	ApplyFailed        //!< 形状已读出，但未能加入场景
 };
 
 /**

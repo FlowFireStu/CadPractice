@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <vector>
 
 #include "Core/CoreModule.h"
 
@@ -28,7 +29,7 @@ public:
 	/**
 	 * @brief 构造命令栈
 	 * @param appSignals 业务信号，本栈只使用不拥有，用于通知撤销可用性变化
-	 * @param capacity 最多保留的历史条数，超出时丢弃最旧的
+	 * @param capacity 最多保留的历史条数，超出时丢弃最旧的；为 0 时命令执行后不入历史
 	 */
 	explicit CommandStack(AppSignals& appSignals, std::size_t capacity = 100);
 	~CommandStack();
@@ -39,8 +40,11 @@ public:
 	/**
 	 * @brief 执行一条命令并入栈，同时清空重做栈
 	 * @param command 命令，所有权转移给本栈
+	 * @return 命令是否执行并改变了业务状态；命令为空或空转时为 false
+	 *
+	 * 返回 true 只表示命令已执行，不保证它留在历史里：容量为 0 时命令执行后即被丢弃。
 	 */
-	void Execute(std::unique_ptr<Command> command);
+	bool Execute(std::unique_ptr<Command> command);
 
 	/** @brief 撤销最近一条，无记录时返回 false */
 	bool Undo();
@@ -52,8 +56,16 @@ public:
 	bool CanRedo() const;
 
 private:
-	class Impl;
-	std::unique_ptr<Impl> m_impl;
+	/** @brief 历史栈，末尾是最近一条 */
+	std::vector<std::unique_ptr<Command>> m_undoStack;
+
+	/** @brief 被撤销的命令，末尾是最近一条可重做的 */
+	std::vector<std::unique_ptr<Command>> m_redoStack;
+
+	AppSignals& m_appSignals;
+
+	/** @brief 最多保留的历史条数 */
+	std::size_t m_capacity = 100;
 };
 
 CADPRACTICE_CORE_NAMESPACE_END
