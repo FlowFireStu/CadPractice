@@ -108,3 +108,51 @@ TEST_CASE("Geometry.TranslateEmptyOrZero")
 	CHECK_MESSAGE(!same.IsEmpty(), "零位移不应产生空形状");
 	CheckBounds(same, 0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
 }
+
+TEST_CASE("Geometry.RotateAroundArbitraryAxis")
+{
+	const double Pi = std::acos(-1.0);
+
+	const Geometry::Shape originBox = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+	REQUIRE_MESSAGE(!originBox.IsEmpty(), "原形状应有效");
+
+	// 绕原点、Z 轴转 90°：x∈[0,10]、y∈[0,10] 变为 x∈[-10,0]、y∈[0,10]
+	const Geometry::Shape quarterTurn = Geometry::Rotate(originBox, Geometry::Point{ 0.0, 0.0, 0.0 }, Geometry::Direction(0.0, 0.0, 1.0), Pi / 2.0);
+	REQUIRE_MESSAGE(!quarterTurn.IsEmpty(), "旋转结果不应为空");
+	CHECK_MESSAGE(quarterTurn.GetType() == Geometry::ShapeType::Solid, "旋转后仍应为实体");
+	CheckBounds(originBox, 0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+	CheckBounds(quarterTurn, -10.0, 0.0, 0.0, 0.0, 10.0, 10.0);
+
+	// 轴心不在原点：绕 (5,0,0) 平行于 Z 的轴转 90°，绕轴心旋转而非绕原点
+	const Geometry::Shape offCenter = Geometry::Rotate(originBox, Geometry::Point{ 5.0, 0.0, 0.0 }, Geometry::Direction(0.0, 0.0, 1.0), Pi / 2.0);
+	REQUIRE_MESSAGE(!offCenter.IsEmpty(), "绕轴心旋转的结果不应为空");
+	CheckBounds(offCenter, -5.0, -5.0, 0.0, 5.0, 5.0, 10.0);
+
+	// 斜轴：绕 (1,1,1) 方向转 120°，坐标循环置换 (x,y,z) → (z,x,y)
+	const Geometry::Placement shiftedPlacement(
+		Geometry::Point{ 1.0, 0.0, 0.0 },
+		Geometry::Direction(0.0, 0.0, 1.0),
+		Geometry::Direction(1.0, 0.0, 0.0));
+	const Geometry::Shape shiftedBox = Geometry::MakeBox(shiftedPlacement, 1.0, 1.0, 1.0);
+	REQUIRE_MESSAGE(!shiftedBox.IsEmpty(), "斜轴测试的原形状应有效");
+
+	const Geometry::Shape tilted = Geometry::Rotate(shiftedBox, Geometry::Point{ 0.0, 0.0, 0.0 }, Geometry::Direction(2.0, 2.0, 2.0), 2.0 * Pi / 3.0);
+	REQUIRE_MESSAGE(!tilted.IsEmpty(), "绕斜轴旋转的结果不应为空");
+	CheckBounds(shiftedBox, 1.0, 0.0, 0.0, 2.0, 1.0, 1.0);
+	CheckBounds(tilted, 0.0, 1.0, 0.0, 1.0, 2.0, 1.0);
+}
+
+TEST_CASE("Geometry.RotateEmptyZeroOrInvalidAxis")
+{
+	const Geometry::Shape empty = Geometry::MakeBox(UnitPlacement(), 0.0, 10.0, 10.0);
+	CHECK_MESSAGE(Geometry::Rotate(empty, Geometry::Point{ 0.0, 0.0, 0.0 }, Geometry::Direction(0.0, 0.0, 1.0), 1.0).IsEmpty(), "空形状旋转后仍为空");
+
+	const Geometry::Shape box = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+	const Geometry::Shape same = Geometry::Rotate(box, Geometry::Point{ 0.0, 0.0, 0.0 }, Geometry::Direction(0.0, 0.0, 1.0), 0.0);
+	CHECK_MESSAGE(!same.IsEmpty(), "零角度不应产生空形状");
+	CheckBounds(same, 0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+
+	const Geometry::Shape invalidAxis = Geometry::Rotate(box, Geometry::Point{ 0.0, 0.0, 0.0 }, Geometry::Direction(0.0, 0.0, 0.0), 1.0);
+	CHECK_MESSAGE(!invalidAxis.IsEmpty(), "无效轴不应产生空形状");
+	CheckBounds(invalidAxis, 0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+}

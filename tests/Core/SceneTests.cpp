@@ -435,3 +435,75 @@ TEST_CASE("Scene.TranslateNoOpNotPushed")
 	sceneEditor.Undo();
 	CHECK_MESSAGE(scene.GetEntityCount() == 0, "空转平移不应入撤销栈，撤销一次应回到添加前");
 }
+
+TEST_CASE("Scene.RotateEntitiesUndoRedo")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId first = AddTestBox(sceneEditor, 0.0);
+	const Core::EntityId second = AddTestBox(sceneEditor, 200.0);
+	REQUIRE(first != 0);
+	REQUIRE(second != 0);
+
+	const Core::Entity* firstBefore = scene.GetEntity(first);
+	const Core::Entity* secondBefore = scene.GetEntity(second);
+	REQUIRE(firstBefore != nullptr);
+	REQUIRE(secondBefore != nullptr);
+
+	int entityChanges = 0;
+	appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
+
+	const Core::Rotation3D rotation{ Core::Point3D{ 0.0, 0.0, 0.0 }, Core::Vector3D{ 0.0, 0.0, 1.0 }, 3.14159265358979323846 / 2.0 };
+	sceneEditor.RotateEntities({ first, second }, rotation);
+
+	const Core::Entity* firstAfter = scene.GetEntity(first);
+	const Core::Entity* secondAfter = scene.GetEntity(second);
+	CHECK(scene.GetEntityIds() == std::vector<Core::EntityId>{ first, second });
+	REQUIRE(firstAfter != nullptr);
+	REQUIRE(secondAfter != nullptr);
+	CHECK_MESSAGE(firstAfter != firstBefore, "旋转应替换为新实体");
+	CHECK_MESSAGE(secondAfter != secondBefore, "旋转应替换为新实体");
+	CHECK_MESSAGE(entityChanges == 1, ("批量旋转只应发一次实体变化信号，实为 " + std::to_string(entityChanges)));
+	CheckCounts(scene, renderer, 2, "旋转后");
+
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntity(first) == firstBefore, "撤销应恢复原实体");
+	CHECK_MESSAGE(scene.GetEntity(second) == secondBefore, "撤销应恢复原实体");
+	CheckCounts(scene, renderer, 2, "撤销旋转后");
+
+	sceneEditor.Redo();
+	CHECK_MESSAGE(scene.GetEntity(first) == firstAfter, "重做应恢复旋转后的实体");
+	CHECK_MESSAGE(scene.GetEntity(second) == secondAfter, "重做应恢复旋转后的实体");
+	CheckCounts(scene, renderer, 2, "重做旋转后");
+}
+
+TEST_CASE("Scene.RotateNoOpNotPushed")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId id = AddTestBox(sceneEditor);
+	REQUIRE(id != 0);
+
+	const Core::Entity* before = scene.GetEntity(id);
+	REQUIRE(before != nullptr);
+
+	const Core::Point3D origin;
+	const Core::Vector3D zAxis{ 0.0, 0.0, 1.0 };
+	sceneEditor.RotateEntities({ id }, Core::Rotation3D{ origin, zAxis, 0.0 });
+	CHECK_MESSAGE(scene.GetEntity(id) == before, "零角度不应替换实体");
+
+	sceneEditor.RotateEntities({ id }, Core::Rotation3D{ origin, Core::Vector3D{}, 1.0 });
+	CHECK_MESSAGE(scene.GetEntity(id) == before, "零轴方向不应替换实体");
+
+	sceneEditor.RotateEntities({ 999999 }, Core::Rotation3D{ origin, zAxis, 1.0 });
+	CHECK_MESSAGE(scene.GetEntity(id) == before, "不存在的标识不应影响现有实体");
+
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntityCount() == 0, "空转旋转不应入撤销栈，撤销一次应回到添加前");
+}

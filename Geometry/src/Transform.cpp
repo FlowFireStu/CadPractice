@@ -2,6 +2,9 @@
 
 #include <BRepBuilderAPI_Transform.hxx>
 #include <TopoDS_Shape.hxx>
+#include <gp_Ax1.hxx>
+#include <gp_Dir.hxx>
+#include <gp_Pnt.hxx>
 #include <gp_Trsf.hxx>
 #include <gp_Vec.hxx>
 
@@ -16,6 +19,24 @@ Shape Translate(const Shape& shape, const Vector& delta)
 
 	gp_Trsf transform;
 	transform.SetTranslation(gp_Vec(delta.X(), delta.Y(), delta.Z()));
+
+	const TopoDS_Shape& source = ShapeAccess::GetOcctShape(shape);
+	BRepBuilderAPI_Transform builder(source, transform, false);
+	if (!builder.IsDone())
+		return ShapeAccess::CreateShape(TopoDS_Shape());
+
+	return ShapeAccess::CreateShape(builder.Shape());
+}
+
+Shape Rotate(const Shape& shape, const Point& axisPoint, const Direction& axisDirection, double angleRadians)
+{
+	if (shape.IsEmpty() || angleRadians == 0.0 || !axisDirection.IsValid())
+		return shape;
+
+	gp_Pnt point(axisPoint.x, axisPoint.y, axisPoint.z);
+	gp_Dir dir(axisDirection.X(), axisDirection.Y(), axisDirection.Z());
+	gp_Trsf transform;
+	transform.SetRotation(gp_Ax1(point, dir), angleRadians);
 
 	const TopoDS_Shape& source = ShapeAccess::GetOcctShape(shape);
 	BRepBuilderAPI_Transform builder(source, transform, false);

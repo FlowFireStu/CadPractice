@@ -79,9 +79,9 @@
 
 集中在一个文件里的意义是：泄漏点有名字、有边界、有文件头注释警告，而不是散落在公共 API 里让所有人随手可用。
 
-### 平移只改 Location
+### 平移与旋转只改 Location
 
-`Transform.h` 提供 `Translate(shape, delta)`，按世界坐标增量平移。平移是直接等距变换，`BRepBuilderAPI_Transform` 以 `theCopyGeom = false` 调用：结果是原形状设置了新 Location，底层几何数据共享，不深拷贝；原形状不被修改，可用于撤销。空形状或零位移原样返回。镜像等非直接等距变换由引擎自动复制几何。
+`Transform.h` 提供 `Translate(shape, delta)` 与 `Rotate(shape, axisPoint, axisDirection, angleRadians)`。平移按世界坐标增量移动；旋转绕任意过轴心点的轴进行，轴方向由 `Direction` 归一化，角度单位为弧度、正向按右手定则。两者都是直接等距变换，`BRepBuilderAPI_Transform` 以 `theCopyGeom = false` 调用：结果是原形状设置了新 Location，底层几何数据共享，不深拷贝；原形状不被修改，可用于撤销。空形状、零位移/零角度或无效轴原样返回。镜像等非直接等距变换由引擎自动复制几何。
 
 ## 加新图元
 
@@ -117,5 +117,5 @@
 | 边界 | 说明 |
 |---|---|
 | 没有独立的"面"类型 | `MakeRectangle` 只产矩形，任意轮廓的面要等草图，见 `docs/dev/规划.md` §2.9 |
-| 没有布尔、倒角；变换只有平移 | 见 `docs/dev/规划.md` §2.8 及之后 |
+| 没有布尔、倒角；变换只有平移与旋转（镜像未做） | 见 `docs/dev/规划.md` §2.8 及之后 |
 | 不做参数校验，只做退化判定 | 工厂只拦零尺寸、负尺寸、重合端点，不判断"这个尺寸是否合理"；数值策略属于业务层 |

@@ -1,12 +1,14 @@
 /*********************************************************************
  * @file TransformDialog.h
- * @brief 平移参数对话框，界面内部使用
+ * @brief 变换参数对话框，界面内部使用
  *********************************************************************/
 #pragma once
 
 #include "Core/GeometryData.h"
 #include "ParameterDialog.h"
 #include "UserInterface/UserInterfaceModule.h"
+
+class QDoubleSpinBox;
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
 
@@ -22,6 +24,22 @@ public:
 
 private:
 	PointField m_delta;
+};
+
+/** @brief 旋转对话框，输入轴心、轴方向与角度（度） */
+class RotateDialog final : public ParameterDialog
+{
+public:
+	/** @brief 构造对话框，轴心取原点、轴方向取世界 Z 轴、角度取零 */
+	explicit RotateDialog(QWidget* parent);
+
+	/** @brief 取用户填写的旋转参数，角度已换算为弧度 */
+	Core::Rotation3D Rotation() const;
+
+private:
+	PointField m_axisPoint;
+	PointField m_axisDirection;
+	QDoubleSpinBox* m_angle = nullptr;
 };
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

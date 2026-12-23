@@ -126,6 +126,19 @@ public:
 	 */
 	void TranslateEntities(const std::vector<EntityId>& ids, const Vector3D& delta);
 
+	/**
+	 * @brief 将选中的实体绕任意轴旋转，只选中了子形状的实体不参与
+	 * @param rotation 旋转参数，角度单位为弧度
+	 */
+	void RotateSelected(const Rotation3D& rotation);
+
+	/**
+	 * @brief 按标识将一批实体绕任意轴旋转
+	 * @param ids 实体标识，不存在的忽略
+	 * @param rotation 旋转参数，角度单位为弧度
+	 */
+	void RotateEntities(const std::vector<EntityId>& ids, const Rotation3D& rotation);
+
 	// ---- 交互与取景：不进撤销历史 ----
 
 	/**

@@ -201,7 +201,7 @@ EntityId SceneEditor::AddCylinder(const Point3D& anchor, double radius, double h
 
 **空形状不入场景**：`AddShape` 里先判 `IsEmpty()`，退化输入不会变成实体，也不产生撤销步。
 
-**平移**：`TranslateSelected` 只作用于以整个实体为目标选中的实体，按世界坐标增量调用 `Geometry::Translate`，新 `Entity` 继承原可见性后交给 `ReplaceEntitiesCommand`；零位移、无选中项不产生命令，替换会清空选中/悬停。
+**平移与旋转**：`TranslateSelected` / `RotateSelected` 只作用于以整个实体为目标选中的实体，按世界坐标增量调用 `Geometry::Translate`，或按 `Rotation3D`（轴心、轴方向、弧度角）调用 `Geometry::Rotate`；新 `Entity` 继承原可见性后交给 `ReplaceEntitiesCommand`。零位移/零角度、无效轴、无选中项不产生命令，替换会清空选中/悬停。平移与旋转共用同一段批量替换循环。
 
 ### 朝向是业务决策，在编辑器里给出
 
@@ -240,7 +240,7 @@ Geometry::Placement PlacementAt(const Point3D& anchor)
 | 边界 | 说明 |
 |---|---|
 | 线段与矩形是测试入口 | 长方体、圆柱、球、线段、矩形都由用户给尺寸与位置；线段与矩形不是几何体，正式草图图元归 `docs/dev/规划.md` §2.9，当前入口仅用于验证独立点/线/面删除，见 `docs/dev/决策记录.md` §二十一 |
-| 变换只有平移 | 旋转、镜像尚未实现；见 `docs/dev/规划.md` §2.7c |
+| 变换只有平移与旋转 | 镜像尚未实现；创建时朝向也还不能由用户指定，见 `docs/dev/规划.md` §2.7c |
 | 无隐藏/显示开关 | 显隐状态已在 `Entity` 中，尚无 UI 入口 |
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；已确认不需要稳定，见 `docs/dev/规划.md` §2.3 |
 | 渲染器可被多场景共享，但当前只用了一个 | 代码已按共享正确实现，见上文 |

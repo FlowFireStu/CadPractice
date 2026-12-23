@@ -32,4 +32,12 @@ struct Vector3D
 	double z = 0.0;
 };
 
+/** @brief 三维旋转参数，角度单位为弧度 */
+struct Rotation3D
+{
+	Point3D axisPoint;
+	Vector3D axisDirection;
+	double angleRadians = 0.0;
+};
+
 CADPRACTICE_CORE_NAMESPACE_END

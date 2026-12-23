@@ -71,6 +71,7 @@ public:
 	void OnActionRedoTriggered();
 	void OnActionRemoveSelectedTriggered();
 	void OnActionTranslateSelectedTriggered();
+	void OnActionRotateSelectedTriggered();
 	void OnActionOpenFileTriggered();
 	void OnActionSelectTriggered(QAction* action, bool checked);
 
@@ -167,6 +168,7 @@ MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController>
 	connect(ui->actionRedo, &QAction::triggered, window, [this] { OnActionRedoTriggered(); });
 	connect(ui->actionRemoveSelected, &QAction::triggered, window, [this] { OnActionRemoveSelectedTriggered(); });
 	connect(ui->actionTranslateSelected, &QAction::triggered, window, [this] { OnActionTranslateSelectedTriggered(); });
+	connect(ui->actionRotateSelected, &QAction::triggered, window, [this] { OnActionRotateSelectedTriggered(); });
 	connect(ui->actionCancelSelection, &QAction::triggered, window, [this] { CancelSelection(); });
 	connect(ui->actionExitSelectionMode, &QAction::triggered, window, [this] { EnterSelectionMode(Core::SelectionMode::None); });
 	connect(view, &View::RenderView::leftButtonPressed, window, [this](double displayX, double displayY) { OnViewLeftButtonPressed(displayX, displayY); });
@@ -290,6 +292,16 @@ void MainWindow::Impl::OnActionTranslateSelectedTriggered()
 	controller->GetSceneEditor().TranslateSelected(dialog.Delta());
 }
 
+void MainWindow::Impl::OnActionRotateSelectedTriggered()
+{
+	RotateDialog dialog(window);
+
+	if (dialog.exec() != QDialog::Accepted)
+		return;
+
+	controller->GetSceneEditor().RotateSelected(dialog.Rotation());
+}
+
 void MainWindow::Impl::OnActionOpenFileTriggered()
 {
 	const QString path = QFileDialog::getOpenFileName(
@@ -378,6 +390,7 @@ void MainWindow::Impl::OnSelectionChanged()
 
 	ui->actionRemoveSelected->setEnabled(!selected.empty());
 	ui->actionTranslateSelected->setEnabled(!selected.empty());
+	ui->actionRotateSelected->setEnabled(!selected.empty());
 
 	if (selected.empty())
 	{

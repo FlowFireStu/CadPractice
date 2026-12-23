@@ -1,5 +1,6 @@
 #include "Core/SceneEditor.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <utility>
@@ -21,6 +22,8 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 namespace
 {
+	using Transformer = std::function<Geometry::Shape(const Geometry::Shape&)>;
+
 	/** @brief 把本模块的坐标转成几何模块的坐标，是全项目唯一的转换点 */
 	Geometry::Point ToGeometryPoint(const Point3D& point)
 	{
@@ -76,6 +79,13 @@ public:
 	 */
 	EntityId AddShape(const Geometry::Shape& shape);
 
+	/**
+	 * @brief 批量变换并替换实体
+	 * @param ids 实体标识，不存在的忽略
+	 * @param transformer 形状变换，返回空形状的实体跳过
+	 */
+	void ReplaceEntities(const std::vector<EntityId>& ids, const Transformer& transformer);
+
 	SceneEditor& editor;
 	Scene& scene;
 };
@@ -92,6 +102,34 @@ EntityId SceneEditor::Impl::AddShape(const Geometry::Shape& shape)
 
 	const std::vector<EntityId> ids = scene.GetEntityIds();
 	return ids.empty() ? 0 : ids.back();
+}
+
+void SceneEditor::Impl::ReplaceEntities(const std::vector<EntityId>& ids, const Transformer& transformer)
+{
+	if (ids.empty())
+		return;
+
+	std::map<EntityId, std::unique_ptr<Entity>> replacements;
+
+	for (const EntityId id : ids)
+	{
+		const Entity* entity = scene.GetEntity(id);
+		if (entity == nullptr)
+			continue;
+
+		Geometry::Shape shape = transformer(entity->GetShape());
+		if (shape.IsEmpty())
+			continue;
+
+		auto replacement = std::make_unique<Entity>(std::move(shape));
+		replacement->SetVisible(entity->IsVisible());
+		replacements.emplace(id, std::move(replacement));
+	}
+
+	if (replacements.empty())
+		return;
+
+	editor.Apply(std::make_unique<ReplaceEntitiesCommand>(scene, std::move(replacements)));
 }
 
 SceneEditor::SceneEditor(Scene& scene, AppSignals& appSignals)
@@ -172,30 +210,34 @@ void SceneEditor::TranslateSelected(const Vector3D& delta)
 void SceneEditor::TranslateEntities(const std::vector<EntityId>& ids, const Vector3D& delta)
 {
 	const Geometry::Vector offset(delta.x, delta.y, delta.z);
-	if (ids.empty() || offset.IsZero())
+	if (offset.IsZero())
 		return;
 
-	std::map<EntityId, std::unique_ptr<Entity>> replacements;
-
-	for (const EntityId id : ids)
+	const Transformer transformer = [offset](const Geometry::Shape& shape)
 	{
-		const Entity* entity = m_impl->scene.GetEntity(id);
-		if (entity == nullptr)
-			continue;
+		return Geometry::Translate(shape, offset);
+	};
+	m_impl->ReplaceEntities(ids, transformer);
+}
 
-		Geometry::Shape shape = Geometry::Translate(entity->GetShape(), offset);
-		if (shape.IsEmpty())
-			continue;
+void SceneEditor::RotateSelected(const Rotation3D& rotation)
+{
+	RotateEntities(m_impl->scene.GetSelectedEntityIds(), rotation);
+}
 
-		auto replacement = std::make_unique<Entity>(std::move(shape));
-		replacement->SetVisible(entity->IsVisible());
-		replacements.emplace(id, std::move(replacement));
-	}
-
-	if (replacements.empty())
+void SceneEditor::RotateEntities(const std::vector<EntityId>& ids, const Rotation3D& rotation)
+{
+	const Geometry::Direction axisDirection(rotation.axisDirection.x, rotation.axisDirection.y, rotation.axisDirection.z);
+	if (rotation.angleRadians == 0.0 || !axisDirection.IsValid())
 		return;
 
-	Apply(std::make_unique<ReplaceEntitiesCommand>(m_impl->scene, std::move(replacements)));
+	const Geometry::Point axisPoint = ToGeometryPoint(rotation.axisPoint);
+	const double angle = rotation.angleRadians;
+	const Transformer transformer = [axisPoint, axisDirection, angle](const Geometry::Shape& shape)
+	{
+		return Geometry::Rotate(shape, axisPoint, axisDirection, angle);
+	};
+	m_impl->ReplaceEntities(ids, transformer);
 }
 
 void SceneEditor::SetSelectionMode(SelectionMode mode)

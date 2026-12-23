@@ -56,6 +56,7 @@
     <addaction name="separator"/>
     <addaction name="actionRemoveSelected"/>
     <addaction name="actionTranslateSelected"/>
+    <addaction name="actionRotateSelected"/>
    </widget>
    <widget class="QMenu" name="menuSelect">
     <property name="title">
@@ -163,6 +164,14 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+T</string>
+   </property>
+  </action>
+  <action name="actionRotateSelected">
+   <property name="text">
+    <string>旋转选中的几何体</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+R</string>
    </property>
   </action>
   <action name="actionSelectVertex">
