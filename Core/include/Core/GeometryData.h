@@ -40,4 +40,11 @@ struct Rotation3D
 	double angleRadians = 0.0;
 };
 
+/** @brief 三维平面：平面上一点与法向 */
+struct Plane3D
+{
+	Point3D point;
+	Vector3D normal;
+};
+
 CADPRACTICE_CORE_NAMESPACE_END

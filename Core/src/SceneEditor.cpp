@@ -10,6 +10,7 @@
 #include "Core/Scene.h"
 #include "Entity.h"
 #include "Geometry/Direction.h"
+#include "Geometry/Plane.h"
 #include "Geometry/Placement.h"
 #include "Geometry/Point.h"
 #include "Geometry/PrimitiveFactory.h"
@@ -237,6 +238,26 @@ void SceneEditor::RotateEntities(const std::vector<EntityId>& ids, const Rotatio
 	const Transformer transformer = [axisPoint, axisDirection, angle](const Geometry::Shape& shape)
 	{
 		return Geometry::Rotate(shape, axisPoint, axisDirection, angle);
+	};
+	m_impl->ReplaceEntities(ids, transformer);
+}
+
+void SceneEditor::MirrorSelected(const Plane3D& plane)
+{
+	MirrorEntities(m_impl->scene.GetSelectedEntityIds(), plane);
+}
+
+void SceneEditor::MirrorEntities(const std::vector<EntityId>& ids, const Plane3D& plane)
+{
+	const Geometry::Direction planeNormal(plane.normal.x, plane.normal.y, plane.normal.z);
+	const Geometry::Point planePoint = ToGeometryPoint(plane.point);
+	const Geometry::Plane mirrorPlane(planePoint, planeNormal);
+	if (!mirrorPlane.IsValid())
+		return;
+
+	const Transformer transformer = [mirrorPlane](const Geometry::Shape& shape)
+	{
+		return Geometry::Mirror(shape, mirrorPlane);
 	};
 	m_impl->ReplaceEntities(ids, transformer);
 }

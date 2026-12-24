@@ -523,3 +523,77 @@ TEST_CASE("Scene.RotateNoOpNotPushed")
 	sceneEditor.Undo();
 	CHECK_MESSAGE(scene.GetEntityCount() == 0, "空转旋转不应入撤销栈，撤销一次应回到添加前");
 }
+
+TEST_CASE("Scene.MirrorEntitiesUndoRedo")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId first = AddTestBox(sceneEditor, 0.0);
+	const Core::EntityId second = AddTestBox(sceneEditor, 200.0);
+	REQUIRE(first != 0);
+	REQUIRE(second != 0);
+
+	const Core::Entity* firstBefore = scene.GetEntity(first);
+	const Core::Entity* secondBefore = scene.GetEntity(second);
+	REQUIRE(firstBefore != nullptr);
+	REQUIRE(secondBefore != nullptr);
+
+	int entityChanges = 0;
+	appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
+
+	const Core::Point3D planePoint{ 0.0, 0.0, 0.0 };
+	const Core::Vector3D planeNormal{ 1.0, 0.0, 0.0 };
+	const Core::Plane3D mirrorPlane{ planePoint, planeNormal };
+	sceneEditor.MirrorEntities({ first, second }, mirrorPlane);
+
+	const Core::Entity* firstAfter = scene.GetEntity(first);
+	const Core::Entity* secondAfter = scene.GetEntity(second);
+	CHECK(scene.GetEntityIds() == std::vector<Core::EntityId>{ first, second });
+	REQUIRE(firstAfter != nullptr);
+	REQUIRE(secondAfter != nullptr);
+	CHECK_MESSAGE(firstAfter != firstBefore, "镜像应替换为新实体");
+	CHECK_MESSAGE(secondAfter != secondBefore, "镜像应替换为新实体");
+	CHECK_MESSAGE(entityChanges == 1, ("批量镜像只应发一次实体变化信号，实为 " + std::to_string(entityChanges)));
+	CheckCounts(scene, renderer, 2, "镜像后");
+
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntity(first) == firstBefore, "撤销应恢复原实体");
+	CHECK_MESSAGE(scene.GetEntity(second) == secondBefore, "撤销应恢复原实体");
+	CheckCounts(scene, renderer, 2, "撤销镜像后");
+
+	sceneEditor.Redo();
+	CHECK_MESSAGE(scene.GetEntity(first) == firstAfter, "重做应恢复镜像后的实体");
+	CHECK_MESSAGE(scene.GetEntity(second) == secondAfter, "重做应恢复镜像后的实体");
+	CheckCounts(scene, renderer, 2, "重做镜像后");
+}
+
+TEST_CASE("Scene.MirrorNoOpNotPushed")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId id = AddTestBox(sceneEditor);
+	REQUIRE(id != 0);
+
+	const Core::Entity* before = scene.GetEntity(id);
+	REQUIRE(before != nullptr);
+
+	const Core::Point3D origin;
+	const Core::Vector3D xAxis{ 1.0, 0.0, 0.0 };
+	const Core::Vector3D zeroNormal;
+	const Core::Plane3D invalidPlane{ origin, zeroNormal };
+	sceneEditor.MirrorEntities({ id }, invalidPlane);
+	CHECK_MESSAGE(scene.GetEntity(id) == before, "零法向不应替换实体");
+
+	const Core::Plane3D mirrorPlane{ origin, xAxis };
+	sceneEditor.MirrorEntities({ 999999 }, mirrorPlane);
+	CHECK_MESSAGE(scene.GetEntity(id) == before, "不存在的标识不应影响现有实体");
+
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntityCount() == 0, "空转镜像不应入撤销栈，撤销一次应回到添加前");
+}

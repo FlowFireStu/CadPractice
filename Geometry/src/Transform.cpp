@@ -3,6 +3,7 @@
 #include <BRepBuilderAPI_Transform.hxx>
 #include <TopoDS_Shape.hxx>
 #include <gp_Ax1.hxx>
+#include <gp_Ax2.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Trsf.hxx>
@@ -37,6 +38,28 @@ Shape Rotate(const Shape& shape, const Point& axisPoint, const Direction& axisDi
 	gp_Dir dir(axisDirection.X(), axisDirection.Y(), axisDirection.Z());
 	gp_Trsf transform;
 	transform.SetRotation(gp_Ax1(point, dir), angleRadians);
+
+	const TopoDS_Shape& source = ShapeAccess::GetOcctShape(shape);
+	BRepBuilderAPI_Transform builder(source, transform, false);
+	if (!builder.IsDone())
+		return ShapeAccess::CreateShape(TopoDS_Shape());
+
+	return ShapeAccess::CreateShape(builder.Shape());
+}
+
+Shape Mirror(const Shape& shape, const Plane& plane)
+{
+	if (shape.IsEmpty() || !plane.IsValid())
+		return shape;
+
+	const Point& origin = plane.Origin();
+	const Direction& normal = plane.Normal();
+	const gp_Pnt point(origin.x, origin.y, origin.z);
+	const gp_Dir direction(normal.X(), normal.Y(), normal.Z());
+	const gp_Ax2 frame(point, direction);
+
+	gp_Trsf transform;
+	transform.SetMirror(frame);
 
 	const TopoDS_Shape& source = ShapeAccess::GetOcctShape(shape);
 	BRepBuilderAPI_Transform builder(source, transform, false);

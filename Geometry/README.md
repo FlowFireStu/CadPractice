@@ -49,6 +49,7 @@
 | `Point` | 在哪里 | 无，纯数值聚合体 | 原点 |
 | `Vector` | 往哪边、多远 | 长度任意 | 零向量 |
 | `Direction` | 朝哪边 | 必定单位长；零向量由 `IsValid()` 报告为无效 | 零向量（无效） |
+| `Plane` | 平面 | 平面上一点 + 单位法向；零法向由 `IsValid()` 报告为无效 | — |
 | `Placement` | 位置 + 朝向 | 构造时正交化；三轴必正交且单位长；退化时 `IsValid()` 为 false | — |
 
 **`Vector` 与 `Direction` 的分工**：`Vector` 保留长度，`Direction` 丢弃长度。归一化只发生在明确需要单位向量的地方。
@@ -59,7 +60,7 @@
 
 `Placement` 的构造会把参考轴投影到与法向垂直的平面上，因此传入的参考轴不必已经垂直。**参考轴与法向平行时不会抛异常**，而是构造出 `IsValid() == false` 的对象——因为引擎的 `gp_Ax2` 对这种情况会抛，而本项目不用异常做常规分支。
 
-四个类型都是纯数值类型，不含引擎类型，因此不需要 PImpl。`Direction` 采用私有成员 + 访问器（与 OCCT 的 `gp_Dir` 同形），而不是公开字段：否则"Direction 不是单位向量"这个错误无人能拦。
+五个类型都是纯数值类型，不含引擎类型，因此不需要 PImpl。`Direction` 采用私有成员 + 访问器（与 OCCT 的 `gp_Dir` 同形），而不是公开字段：否则"Direction 不是单位向量"这个错误无人能拦。`Plane` 的 `Origin()` 是平面上一点，`Normal()` 是单位法向；镜像与将来的草图平面都用它表达平面。
 
 ### 哪些图元需要摆放
 
@@ -79,9 +80,9 @@
 
 集中在一个文件里的意义是：泄漏点有名字、有边界、有文件头注释警告，而不是散落在公共 API 里让所有人随手可用。
 
-### 平移与旋转只改 Location
+### 平移、旋转与镜像
 
-`Transform.h` 提供 `Translate(shape, delta)` 与 `Rotate(shape, axisPoint, axisDirection, angleRadians)`。平移按世界坐标增量移动；旋转绕任意过轴心点的轴进行，轴方向由 `Direction` 归一化，角度单位为弧度、正向按右手定则。两者都是直接等距变换，`BRepBuilderAPI_Transform` 以 `theCopyGeom = false` 调用：结果是原形状设置了新 Location，底层几何数据共享，不深拷贝；原形状不被修改，可用于撤销。空形状、零位移/零角度或无效轴原样返回。镜像等非直接等距变换由引擎自动复制几何。
+`Transform.h` 提供 `Translate(shape, delta)`、`Rotate(shape, axisPoint, axisDirection, angleRadians)` 与 `Mirror(shape, plane)`。平移按世界坐标增量移动；旋转绕任意过轴心点的轴进行，轴方向由 `Direction` 归一化，角度单位为弧度、正向按右手定则；镜像关于 `Plane` 表示的平面进行，法向由 `Direction` 归一化、零向量无效。平移与旋转是直接等距变换，`BRepBuilderAPI_Transform` 以 `theCopyGeom = false` 调用：结果是原形状设置了新 Location，底层几何数据共享，不深拷贝；镜像不是直接等距变换，引擎自动复制几何。三者都不修改原形状，可用于撤销。空形状、零位移/零角度、无效轴或无效平面原样返回；参数有效但引擎变换失败（`builder.IsDone()` 为 false）时返回空形状，调用方以 `IsEmpty()` 识别，不当作成功结果。
 
 ## 加新图元
 
@@ -117,5 +118,5 @@
 | 边界 | 说明 |
 |---|---|
 | 没有独立的"面"类型 | `MakeRectangle` 只产矩形，任意轮廓的面要等草图，见 `docs/dev/规划.md` §2.9 |
-| 没有布尔、倒角；变换只有平移与旋转（镜像未做） | 见 `docs/dev/规划.md` §2.8 及之后 |
+| 没有布尔、倒角；变换已含平移、旋转与镜像 | 见 `docs/dev/规划.md` §2.8 及之后 |
 | 不做参数校验，只做退化判定 | 工厂只拦零尺寸、负尺寸、重合端点，不判断"这个尺寸是否合理"；数值策略属于业务层 |

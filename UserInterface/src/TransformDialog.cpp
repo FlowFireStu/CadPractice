@@ -41,4 +41,20 @@ Core::Rotation3D RotateDialog::Rotation() const
 	return Core::Rotation3D{ axisPoint, axisDirection, angleRadians };
 }
 
+MirrorDialog::MirrorDialog(QWidget* parent)
+	: ParameterDialog(tr("镜像选中的几何体"), parent)
+{
+	m_planePoint = AddPointField(tr("平面过点"), Core::Point3D{});
+	m_planeNormal = AddPointField(tr("平面法向"), Core::Point3D{ 0.0, 0.0, 1.0 });
+}
+
+Core::Plane3D MirrorDialog::Plane() const
+{
+	const Core::Point3D point = m_planePoint.Value();
+	const Core::Point3D normal = m_planeNormal.Value();
+	const Core::Vector3D planeNormal{ normal.x, normal.y, normal.z };
+
+	return Core::Plane3D{ point, planeNormal };
+}
+
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

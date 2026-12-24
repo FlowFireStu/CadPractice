@@ -139,6 +139,19 @@ public:
 	 */
 	void RotateEntities(const std::vector<EntityId>& ids, const Rotation3D& rotation);
 
+	/**
+	 * @brief 将选中的实体关于平面镜像，只选中了子形状的实体不参与
+	 * @param plane 镜像平面，由平面上一点与法向定义
+	 */
+	void MirrorSelected(const Plane3D& plane);
+
+	/**
+	 * @brief 按标识将一批实体关于平面镜像
+	 * @param ids 实体标识，不存在的忽略
+	 * @param plane 镜像平面，由平面上一点与法向定义
+	 */
+	void MirrorEntities(const std::vector<EntityId>& ids, const Plane3D& plane);
+
 	// ---- 交互与取景：不进撤销历史 ----
 
 	/**

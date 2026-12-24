@@ -57,6 +57,7 @@
     <addaction name="actionRemoveSelected"/>
     <addaction name="actionTranslateSelected"/>
     <addaction name="actionRotateSelected"/>
+    <addaction name="actionMirrorSelected"/>
    </widget>
    <widget class="QMenu" name="menuSelect">
     <property name="title">
@@ -172,6 +173,14 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+R</string>
+   </property>
+  </action>
+  <action name="actionMirrorSelected">
+   <property name="text">
+    <string>镜像选中的几何体</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+M</string>
    </property>
   </action>
   <action name="actionSelectVertex">

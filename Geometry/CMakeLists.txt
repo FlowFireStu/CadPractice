@@ -18,6 +18,7 @@ add_library(Geometry SHARED
 	include/Geometry/Direction.h
 	include/Geometry/GeometryModule.h
 	include/Geometry/Placement.h
+	include/Geometry/Plane.h
 	include/Geometry/Point.h
 	include/Geometry/PrimitiveFactory.h
 	include/Geometry/Shape.h
@@ -27,6 +28,7 @@ add_library(Geometry SHARED
 	include/Geometry/detail/OcctShapeAccess.h
 	src/Direction.cpp
 	src/Placement.cpp
+	src/Plane.cpp
 	src/PrimitiveFactory.cpp
 	src/Shape.cpp
 	src/ShapeReader.cpp

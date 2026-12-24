@@ -8,6 +8,7 @@
 
 #include "Geometry/Direction.h"
 #include "Geometry/Placement.h"
+#include "Geometry/Plane.h"
 #include "Geometry/Point.h"
 #include "Geometry/PrimitiveFactory.h"
 #include "Geometry/Shape.h"
@@ -169,4 +170,69 @@ TEST_CASE("Geometry.RotateEmptyZeroOrInvalidAxis")
 	const Geometry::Shape invalidAxis = Geometry::Rotate(box, origin, zeroAxis, angle);
 	CHECK_MESSAGE(!invalidAxis.IsEmpty(), "无效轴不应产生空形状");
 	CheckBounds(invalidAxis, 0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+}
+
+TEST_CASE("Geometry.MirrorShape")
+{
+	const Geometry::Shape box = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+	REQUIRE_MESSAGE(!box.IsEmpty(), "原形状应有效");
+
+	const Geometry::Point origin{ 0.0, 0.0, 0.0 };
+	const Geometry::Direction xNormal(1.0, 0.0, 0.0);
+	const Geometry::Plane yzPlane(origin, xNormal);
+
+	// 关于 x=0 镜像：[0,10] 变为 [-10,0]
+	const Geometry::Shape mirrored = Geometry::Mirror(box, yzPlane);
+	REQUIRE_MESSAGE(!mirrored.IsEmpty(), "镜像结果不应为空");
+	CHECK_MESSAGE(mirrored.GetType() == Geometry::ShapeType::Solid, "镜像后仍应为实体");
+	CheckBounds(box, 0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+	CheckBounds(mirrored, -10.0, 0.0, 0.0, 0.0, 10.0, 10.0);
+
+	// 平面不过原点：关于 x=2 镜像，[0,10] 变为 [-6,4]
+	const Geometry::Point offsetPoint{ 2.0, 0.0, 0.0 };
+	const Geometry::Plane offsetPlane(offsetPoint, xNormal);
+	const Geometry::Shape offsetMirror = Geometry::Mirror(box, offsetPlane);
+	REQUIRE_MESSAGE(!offsetMirror.IsEmpty(), "不过原点的平面镜像结果不应为空");
+	CheckBounds(offsetMirror, -6.0, 0.0, 0.0, 4.0, 10.0, 10.0);
+
+	// 斜平面：过原点、法向 (1,1,0)，(x,y,z) → (-y,-x,z)；法向给非单位向量验证归一化
+	const Geometry::Direction skewNormal(2.0, 2.0, 0.0);
+	const Geometry::Plane skewPlane(origin, skewNormal);
+	const Geometry::Shape skewMirror = Geometry::Mirror(box, skewPlane);
+	REQUIRE_MESSAGE(!skewMirror.IsEmpty(), "斜平面镜像结果不应为空");
+	CheckBounds(skewMirror, -10.0, -10.0, 0.0, 0.0, 0.0, 10.0);
+}
+
+TEST_CASE("Geometry.MirrorEmptyOrInvalidNormal")
+{
+	const Geometry::Point origin{ 0.0, 0.0, 0.0 };
+	const Geometry::Direction xNormal(1.0, 0.0, 0.0);
+	const Geometry::Direction zeroNormal(0.0, 0.0, 0.0);
+	const Geometry::Plane validPlane(origin, xNormal);
+
+	const Geometry::Shape empty = Geometry::MakeBox(UnitPlacement(), 0.0, 10.0, 10.0);
+	const Geometry::Shape emptyMirrored = Geometry::Mirror(empty, validPlane);
+	CHECK_MESSAGE(emptyMirrored.IsEmpty(), "空形状镜像后仍为空");
+
+	const Geometry::Shape box = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+	const Geometry::Plane invalidPlane(origin, zeroNormal);
+	CHECK_MESSAGE(!invalidPlane.IsValid(), "零法向的平面应为无效");
+	const Geometry::Shape invalidMirror = Geometry::Mirror(box, invalidPlane);
+	CHECK_MESSAGE(!invalidMirror.IsEmpty(), "零法向不应产生空形状");
+	CheckBounds(invalidMirror, 0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+}
+
+TEST_CASE("Geometry.PlaneStoresOriginAndNormal")
+{
+	const Geometry::Point origin{ 1.0, 2.0, 3.0 };
+	const Geometry::Direction normal(2.0, 0.0, 0.0);
+	const Geometry::Plane plane(origin, normal);
+
+	REQUIRE_MESSAGE(plane.IsValid(), "非零法向的平面应有效");
+	CHECK(plane.Origin().x == 1.0);
+	CHECK(plane.Origin().y == 2.0);
+	CHECK(plane.Origin().z == 3.0);
+	CHECK(plane.Normal().X() == 1.0);
+	CHECK(plane.Normal().Y() == 0.0);
+	CHECK(plane.Normal().Z() == 0.0);
 }

@@ -6,6 +6,7 @@
 
 #include "Geometry/Direction.h"
 #include "Geometry/GeometryModule.h"
+#include "Geometry/Plane.h"
 #include "Geometry/Point.h"
 #include "Geometry/Shape.h"
 #include "Geometry/Vector.h"
@@ -29,5 +30,13 @@ CADPRACTICE_GEOMETRY_API Shape Translate(const Shape& shape, const Vector& delta
  * @return 旋转后的新形状；原形状为空、角度为零或轴方向无效时返回原形状
  */
 CADPRACTICE_GEOMETRY_API Shape Rotate(const Shape& shape, const Point& axisPoint, const Direction& axisDirection, double angleRadians);
+
+/**
+ * @brief 镜像形状
+ * @param shape 原形状，不修改
+ * @param plane 镜像平面，法向无效时原样返回
+ * @return 镜像后的新形状；原形状为空或平面无效时返回原形状
+ */
+CADPRACTICE_GEOMETRY_API Shape Mirror(const Shape& shape, const Plane& plane);
 
 CADPRACTICE_GEOMETRY_NAMESPACE_END

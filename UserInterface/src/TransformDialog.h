@@ -42,4 +42,19 @@ private:
 	QDoubleSpinBox* m_angle = nullptr;
 };
 
+/** @brief 镜像对话框，输入镜像平面上的点与平面法向 */
+class MirrorDialog final : public ParameterDialog
+{
+public:
+	/** @brief 构造对话框，平面过点取原点、法向取世界 Z 轴 */
+	explicit MirrorDialog(QWidget* parent);
+
+	/** @brief 取用户填写的镜像平面 */
+	Core::Plane3D Plane() const;
+
+private:
+	PointField m_planePoint;
+	PointField m_planeNormal;
+};
+
 CADPRACTICE_USERINTERFACE_NAMESPACE_END
