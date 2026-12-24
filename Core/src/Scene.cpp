@@ -569,9 +569,11 @@ std::vector<EntitySummary> Scene::GetSelectedEntitySummaries() const
 		if (record.second.selected.count(std::nullopt) <= 0)
 			continue;
 
+		const Geometry::ShapeType shapeType = record.second.entity->GetShape().GetType();
+
 		EntitySummary summary;
 		summary.id = record.first;
-		summary.typeName = TypeNameOf(record.second.entity->GetShape().GetType());
+		summary.typeName = TypeNameOf(shapeType);
 		summaries.push_back(std::move(summary));
 	}
 

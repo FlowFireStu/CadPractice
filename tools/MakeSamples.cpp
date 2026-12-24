@@ -81,7 +81,10 @@ namespace
 	/** @brief 按位置放一个长方体 */
 	TopoDS_Shape BoxAt(double x, double y, double z, double size)
 	{
-		gp_Ax2 frame(gp_Pnt(x, y, z), gp_Dir(0.0, 0.0, 1.0), gp_Dir(1.0, 0.0, 0.0));
+		const gp_Pnt origin(x, y, z);
+		const gp_Dir normal(0.0, 0.0, 1.0);
+		const gp_Dir referenceAxis(1.0, 0.0, 0.0);
+		const gp_Ax2 frame(origin, normal, referenceAxis);
 
 		return BRepPrimAPI_MakeBox(frame, size, size, size).Shape();
 	}
@@ -92,15 +95,19 @@ int main(int argc, char** argv)
 	const std::string directory = argc > 1 ? argv[1] : ".";
 
 	// 1. 单个长方体：最短路径，验证基本读入
-	WriteStep(BoxAt(0.0, 0.0, 0.0, 100.0), directory + "/sample-box.step");
+	const TopoDS_Shape box = BoxAt(0.0, 0.0, 0.0, 100.0);
+	WriteStep(box, directory + "/sample-box.step");
 
 	// 2. 三个分开的实体：验证"一个文件产生多个形状"
 	{
 		STEPControl_Writer writer;
 
-		writer.Transfer(BoxAt(0.0, 0.0, 0.0, 100.0), STEPControl_AsIs);
-		writer.Transfer(BoxAt(200.0, 0.0, 0.0, 100.0), STEPControl_AsIs);
-		writer.Transfer(BoxAt(400.0, 0.0, 0.0, 100.0), STEPControl_AsIs);
+		const TopoDS_Shape firstBox = BoxAt(0.0, 0.0, 0.0, 100.0);
+		const TopoDS_Shape secondBox = BoxAt(200.0, 0.0, 0.0, 100.0);
+		const TopoDS_Shape thirdBox = BoxAt(400.0, 0.0, 0.0, 100.0);
+		writer.Transfer(firstBox, STEPControl_AsIs);
+		writer.Transfer(secondBox, STEPControl_AsIs);
+		writer.Transfer(thirdBox, STEPControl_AsIs);
 		writer.Write((directory + "/sample-three-boxes.step").c_str());
 
 		std::cout << "已生成 " << directory << "/sample-three-boxes.step\n";
@@ -110,12 +117,18 @@ int main(int argc, char** argv)
 	{
 		STEPControl_Writer writer;
 
-		writer.Transfer(BoxAt(0.0, 0.0, 0.0, 100.0), STEPControl_AsIs);
+		const TopoDS_Shape mixedBox = BoxAt(0.0, 0.0, 0.0, 100.0);
+		writer.Transfer(mixedBox, STEPControl_AsIs);
 
-		gp_Ax2 cylinderFrame(gp_Pnt(200.0, 0.0, 0.0), gp_Dir(0.0, 0.0, 1.0));
-		writer.Transfer(BRepPrimAPI_MakeCylinder(cylinderFrame, 40.0, 100.0).Shape(), STEPControl_AsIs);
+		const gp_Pnt cylinderOrigin(200.0, 0.0, 0.0);
+		const gp_Dir zDirection(0.0, 0.0, 1.0);
+		const gp_Ax2 cylinderFrame(cylinderOrigin, zDirection);
+		BRepPrimAPI_MakeCylinder cylinder(cylinderFrame, 40.0, 100.0);
+		writer.Transfer(cylinder.Shape(), STEPControl_AsIs);
 
-		writer.Transfer(BRepPrimAPI_MakeSphere(gp_Pnt(400.0, 0.0, 50.0), 50.0).Shape(), STEPControl_AsIs);
+		const gp_Pnt sphereCenter(400.0, 0.0, 50.0);
+		BRepPrimAPI_MakeSphere sphere(sphereCenter, 50.0);
+		writer.Transfer(sphere.Shape(), STEPControl_AsIs);
 		writer.Write((directory + "/sample-mixed.step").c_str());
 
 		std::cout << "已生成 " << directory << "/sample-mixed.step\n";
@@ -123,16 +136,22 @@ int main(int argc, char** argv)
 
 	// 4. 布尔结果：两个长方体并成一个复合体，验证复合体的读入
 	{
-		const TopoDS_Shape fused = BRepAlgoAPI_Fuse(BoxAt(0.0, 0.0, 0.0, 100.0), BoxAt(50.0, 0.0, 0.0, 100.0)).Shape();
+		const TopoDS_Shape firstBox = BoxAt(0.0, 0.0, 0.0, 100.0);
+		const TopoDS_Shape secondBox = BoxAt(50.0, 0.0, 0.0, 100.0);
+		BRepAlgoAPI_Fuse fuse(firstBox, secondBox);
+		const TopoDS_Shape fused = fuse.Shape();
 
 		WriteStep(fused, directory + "/sample-fused.step");
 	}
 
 	// 5. IGES 格式：验证另一种读取器
 	{
-		gp_Ax2 cylinderFrame(gp_Pnt(0.0, 0.0, 0.0), gp_Dir(0.0, 0.0, 1.0));
+		const gp_Pnt cylinderOrigin(0.0, 0.0, 0.0);
+		const gp_Dir zDirection(0.0, 0.0, 1.0);
+		const gp_Ax2 cylinderFrame(cylinderOrigin, zDirection);
+		BRepPrimAPI_MakeCylinder cylinder(cylinderFrame, 30.0, 80.0);
 
-		WriteIges(BRepPrimAPI_MakeCylinder(cylinderFrame, 30.0, 80.0).Shape(), directory + "/sample-cylinder.iges");
+		WriteIges(cylinder.Shape(), directory + "/sample-cylinder.iges");
 	}
 
 	// 6. 坏文件：内容损坏，验证失败提示

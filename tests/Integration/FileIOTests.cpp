@@ -9,6 +9,7 @@
 #include <doctest/doctest.h>
 #include <IFSelect_ReturnStatus.hxx>
 #include <STEPControl_Writer.hxx>
+#include <TopoDS_Shape.hxx>
 
 #include "Core/AppSignals.h"
 #include "Core/Scene.h"
@@ -63,10 +64,11 @@ namespace
 
 	Geometry::Placement UnitPlacement()
 	{
-		return Geometry::Placement(
-			Geometry::Point{ 0.0, 0.0, 0.0 },
-			Geometry::Direction(0.0, 0.0, 1.0),
-			Geometry::Direction(1.0, 0.0, 0.0));
+		const Geometry::Point origin{ 0.0, 0.0, 0.0 };
+		const Geometry::Direction normal(0.0, 0.0, 1.0);
+		const Geometry::Direction referenceAxis(1.0, 0.0, 0.0);
+
+		return Geometry::Placement(origin, normal, referenceAxis);
 	}
 }
 
@@ -124,8 +126,16 @@ TEST_CASE("FileIO.StepWriteThenRead")
 	{
 		STEPControl_Writer writer;
 
-		CHECK_MESSAGE(writer.Transfer(Geometry::ShapeAccess::GetOcctShape(Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0)), STEPControl_AsIs) == IFSelect_RetDone, "写出长方体应成功");
-		CHECK_MESSAGE(writer.Transfer(Geometry::ShapeAccess::GetOcctShape(Geometry::MakeSphere(Geometry::Point{ 50.0, 0.0, 0.0 }, 5.0)), STEPControl_AsIs) == IFSelect_RetDone, "写出球应成功");
+		const Geometry::Shape box = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+		const TopoDS_Shape& boxShape = Geometry::ShapeAccess::GetOcctShape(box);
+		const IFSelect_ReturnStatus boxStatus = writer.Transfer(boxShape, STEPControl_AsIs);
+		CHECK_MESSAGE(boxStatus == IFSelect_RetDone, "写出长方体应成功");
+
+		const Geometry::Point sphereCenter{ 50.0, 0.0, 0.0 };
+		const Geometry::Shape sphere = Geometry::MakeSphere(sphereCenter, 5.0);
+		const TopoDS_Shape& sphereShape = Geometry::ShapeAccess::GetOcctShape(sphere);
+		const IFSelect_ReturnStatus sphereStatus = writer.Transfer(sphereShape, STEPControl_AsIs);
+		CHECK_MESSAGE(sphereStatus == IFSelect_RetDone, "写出球应成功");
 		CHECK_MESSAGE(writer.Write(path.string().c_str()) == IFSelect_RetDone, "写出文件应成功");
 	}
 

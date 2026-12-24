@@ -149,7 +149,8 @@ void RenderView::Impl::OnLeftButtonPressed(vtkObject*, unsigned long, void* clie
 	double displayX = 0.0;
 	double displayY = 0.0;
 
-	if (!ReadEventPosition(self->vtkWidget->renderWindow()->GetInteractor(), displayX, displayY))
+	vtkRenderWindowInteractor* interactor = self->vtkWidget->renderWindow()->GetInteractor();
+	if (!ReadEventPosition(interactor, displayX, displayY))
 		return;
 
 	self->view->leftButtonPressed(displayX, displayY);
@@ -192,7 +193,8 @@ void RenderView::Impl::OnLeave(vtkObject*, unsigned long, void* clientData, void
 RenderView::RenderView(const Render::Renderer& renderer, QWidget* parent)
 	: QWidget(parent)
 {
-	m_impl = std::make_unique<Impl>(this, Render::RendererAccess::GetVtkRenderer(renderer));
+	vtkRenderer* engineRenderer = Render::RendererAccess::GetVtkRenderer(renderer);
+	m_impl = std::make_unique<Impl>(this, engineRenderer);
 }
 
 RenderView::~RenderView() = default;

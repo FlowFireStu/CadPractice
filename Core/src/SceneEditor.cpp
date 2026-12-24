@@ -38,10 +38,11 @@ namespace
 	 */
 	Geometry::Placement PlacementAt(const Point3D& anchor)
 	{
-		return Geometry::Placement(
-			ToGeometryPoint(anchor),
-			Geometry::Direction(0.0, 0.0, 1.0),
-			Geometry::Direction(1.0, 0.0, 0.0));
+		const Geometry::Point position = ToGeometryPoint(anchor);
+		const Geometry::Direction normal(0.0, 0.0, 1.0);
+		const Geometry::Direction referenceAxis(1.0, 0.0, 0.0);
+
+		return Geometry::Placement(position, normal, referenceAxis);
 	}
 
 	/** @brief 把几何模块的读取状态映射为本模块的导入状态 */

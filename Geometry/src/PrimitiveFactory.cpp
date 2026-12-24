@@ -32,10 +32,11 @@ namespace
 	/** @brief Placement 保证三轴正交，gp_Ax2 不会因平行轴抛异常 */
 	gp_Ax2 ToGpAx2(const Placement& placement)
 	{
-		return gp_Ax2(
-			ToGpPnt(placement.Position()),
-			ToGpDir(placement.ZDirection()),
-			ToGpDir(placement.XDirection()));
+		const gp_Pnt origin = ToGpPnt(placement.Position());
+		const gp_Dir zDirection = ToGpDir(placement.ZDirection());
+		const gp_Dir xDirection = ToGpDir(placement.XDirection());
+
+		return gp_Ax2(origin, zDirection, xDirection);
 	}
 
 	/** @brief 引擎对退化输入会抛异常，因此先自行判定并返回空形状 */
@@ -55,7 +56,8 @@ Shape MakeBox(const Placement& placement, double sizeX, double sizeY, double siz
 	if (!placement.IsValid() || !IsUsableSize(sizeX) || !IsUsableSize(sizeY) || !IsUsableSize(sizeZ))
 		return EmptyShape();
 
-	BRepPrimAPI_MakeBox makeBox(ToGpAx2(placement), sizeX, sizeY, sizeZ);
+	const gp_Ax2 frame = ToGpAx2(placement);
+	BRepPrimAPI_MakeBox makeBox(frame, sizeX, sizeY, sizeZ);
 	return ShapeAccess::CreateShape(makeBox.Shape());
 }
 
@@ -64,7 +66,8 @@ Shape MakeCylinder(const Placement& placement, double radius, double height)
 	if (!placement.IsValid() || !IsUsableSize(radius) || !IsUsableSize(height))
 		return EmptyShape();
 
-	BRepPrimAPI_MakeCylinder makeCylinder(ToGpAx2(placement), radius, height);
+	const gp_Ax2 frame = ToGpAx2(placement);
+	BRepPrimAPI_MakeCylinder makeCylinder(frame, radius, height);
 	return ShapeAccess::CreateShape(makeCylinder.Shape());
 }
 

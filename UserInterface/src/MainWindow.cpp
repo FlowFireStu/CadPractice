@@ -304,11 +304,9 @@ void MainWindow::Impl::OnActionRotateSelectedTriggered()
 
 void MainWindow::Impl::OnActionOpenFileTriggered()
 {
-	const QString path = QFileDialog::getOpenFileName(
-		window,
-		MainWindow::tr("打开几何文件"),
-		QString(),
-		MainWindow::tr("STEP (*.step *.stp);;IGES (*.iges *.igs)"));
+	const QString title = MainWindow::tr("打开几何文件");
+	const QString filter = MainWindow::tr("STEP (*.step *.stp);;IGES (*.iges *.igs)");
+	const QString path = QFileDialog::getOpenFileName(window, title, QString(), filter);
 
 	if (path.isEmpty())
 		return;
@@ -398,9 +396,9 @@ void MainWindow::Impl::OnSelectionChanged()
 	}
 	else if (selected.size() == 1)
 	{
-		ui->statusBar->showMessage(MainWindow::tr("已选中：%1（标识 %2）")
-			.arg(QString::fromStdString(selected.front().typeName))
-			.arg(selected.front().id));
+		const QString typeName = QString::fromStdString(selected.front().typeName);
+		const QString message = MainWindow::tr("已选中：%1（标识 %2）").arg(typeName).arg(selected.front().id);
+		ui->statusBar->showMessage(message);
 	}
 	else
 	{

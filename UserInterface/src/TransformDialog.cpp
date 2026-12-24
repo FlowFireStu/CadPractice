@@ -35,8 +35,10 @@ Core::Rotation3D RotateDialog::Rotation() const
 	const Core::Point3D axisPoint = m_axisPoint.Value();
 	const Core::Point3D direction = m_axisDirection.Value();
 	const double degrees = m_angle == nullptr ? 0.0 : m_angle->value();
+	const Core::Vector3D axisDirection{ direction.x, direction.y, direction.z };
+	const double angleRadians = degrees * DegreesToRadians;
 
-	return Core::Rotation3D{ axisPoint, Core::Vector3D{ direction.x, direction.y, direction.z }, degrees * DegreesToRadians };
+	return Core::Rotation3D{ axisPoint, axisDirection, angleRadians };
 }
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

@@ -18,7 +18,8 @@ BoxDialog::BoxDialog(QWidget* parent)
 	: ParameterDialog(tr("添加长方体"), parent)
 {
 	m_anchor = AddPointField(tr("角点"), Core::Point3D{});
-	m_size = AddSizeField(Core::Size3D{ DefaultBoxSize, DefaultBoxSize, DefaultBoxSize });
+	const Core::Size3D defaultSize{ DefaultBoxSize, DefaultBoxSize, DefaultBoxSize };
+	m_size = AddSizeField(defaultSize);
 }
 
 Core::Point3D BoxDialog::Anchor() const
@@ -57,7 +58,8 @@ double CylinderDialog::Height() const
 SphereDialog::SphereDialog(QWidget* parent)
 	: ParameterDialog(tr("添加球"), parent)
 {
-	m_center = AddPointField(tr("球心"), Core::Point3D{ 0.0, 0.0, DefaultSphereRadius });
+	const Core::Point3D defaultCenter{ 0.0, 0.0, DefaultSphereRadius };
+	m_center = AddPointField(tr("球心"), defaultCenter);
 	m_radius = AddScalar(tr("半径"), DefaultSphereRadius, true);
 }
 
@@ -75,7 +77,8 @@ LineDialog::LineDialog(QWidget* parent)
 	: ParameterDialog(tr("添加线段"), parent)
 {
 	m_from = AddPointField(tr("起点"), Core::Point3D{});
-	m_to = AddPointField(tr("终点"), Core::Point3D{ DefaultLineLength, 0.0, 0.0 });
+	const Core::Point3D defaultEnd{ DefaultLineLength, 0.0, 0.0 };
+	m_to = AddPointField(tr("终点"), defaultEnd);
 }
 
 Core::Point3D LineDialog::From() const

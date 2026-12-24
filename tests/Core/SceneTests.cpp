@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -28,10 +29,11 @@ namespace
 
 	Geometry::Placement UnitPlacement()
 	{
-		return Geometry::Placement(
-			Geometry::Point{ 0.0, 0.0, 0.0 },
-			Geometry::Direction(0.0, 0.0, 1.0),
-			Geometry::Direction(1.0, 0.0, 0.0));
+		const Geometry::Point origin{ 0.0, 0.0, 0.0 };
+		const Geometry::Direction normal(0.0, 0.0, 1.0);
+		const Geometry::Direction referenceAxis(1.0, 0.0, 0.0);
+
+		return Geometry::Placement(origin, normal, referenceAxis);
 	}
 
 	Core::EntityId AddTestBox(Core::SceneEditor& editor, double offsetX = 0.0)
@@ -183,8 +185,12 @@ TEST_CASE("Scene.LineAndRectangleConstruct")
 	Core::Scene scene(renderer, appSignals);
 	Core::SceneEditor sceneEditor(scene, appSignals);
 
-	const Core::EntityId line = sceneEditor.AddLine(Core::Point3D{}, Core::Point3D{ 100.0, 0.0, 0.0 });
-	const Core::EntityId rectangle = sceneEditor.AddRectangle(Core::Point3D{ 0.0, 200.0, 0.0 }, 100.0, 50.0);
+	const Core::Point3D lineStart;
+	const Core::Point3D lineEnd{ 100.0, 0.0, 0.0 };
+	const Core::EntityId line = sceneEditor.AddLine(lineStart, lineEnd);
+
+	const Core::Point3D rectangleAnchor{ 0.0, 200.0, 0.0 };
+	const Core::EntityId rectangle = sceneEditor.AddRectangle(rectangleAnchor, 100.0, 50.0);
 	CHECK_MESSAGE(line != 0, "独立线段应创建成功");
 	CHECK_MESSAGE(rectangle != 0, "独立矩形应创建成功");
 	CheckCounts(scene, renderer, 2, "添加独立线段与矩形后");
@@ -390,7 +396,8 @@ TEST_CASE("Scene.TranslateEntitiesUndoRedo")
 	int entityChanges = 0;
 	appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
 
-	sceneEditor.TranslateEntities({ first, second }, Core::Vector3D{ 10.0, 20.0, 30.0 });
+	const Core::Vector3D offset{ 10.0, 20.0, 30.0 };
+	sceneEditor.TranslateEntities({ first, second }, offset);
 
 	const Core::Entity* firstAfter = scene.GetEntity(first);
 	const Core::Entity* secondAfter = scene.GetEntity(second);
@@ -429,7 +436,8 @@ TEST_CASE("Scene.TranslateNoOpNotPushed")
 	sceneEditor.TranslateEntities({ id }, Core::Vector3D{});
 	CHECK_MESSAGE(scene.GetEntity(id) == before, "零位移不应替换实体");
 
-	sceneEditor.TranslateEntities({ 999999 }, Core::Vector3D{ 1.0, 0.0, 0.0 });
+	const Core::Vector3D offset{ 1.0, 0.0, 0.0 };
+	sceneEditor.TranslateEntities({ 999999 }, offset);
 	CHECK_MESSAGE(scene.GetEntity(id) == before, "不存在的标识不应影响现有实体");
 
 	sceneEditor.Undo();
@@ -456,7 +464,10 @@ TEST_CASE("Scene.RotateEntitiesUndoRedo")
 	int entityChanges = 0;
 	appSignals.entitiesChanged.Connect([&entityChanges] { ++entityChanges; });
 
-	const Core::Rotation3D rotation{ Core::Point3D{ 0.0, 0.0, 0.0 }, Core::Vector3D{ 0.0, 0.0, 1.0 }, 3.14159265358979323846 / 2.0 };
+	const Core::Point3D axisPoint{ 0.0, 0.0, 0.0 };
+	const Core::Vector3D axisDirection{ 0.0, 0.0, 1.0 };
+	const double quarterTurn = std::acos(-1.0) / 2.0;
+	const Core::Rotation3D rotation{ axisPoint, axisDirection, quarterTurn };
 	sceneEditor.RotateEntities({ first, second }, rotation);
 
 	const Core::Entity* firstAfter = scene.GetEntity(first);
@@ -495,13 +506,18 @@ TEST_CASE("Scene.RotateNoOpNotPushed")
 
 	const Core::Point3D origin;
 	const Core::Vector3D zAxis{ 0.0, 0.0, 1.0 };
-	sceneEditor.RotateEntities({ id }, Core::Rotation3D{ origin, zAxis, 0.0 });
+	const Core::Vector3D zeroAxis;
+
+	const Core::Rotation3D zeroAngle{ origin, zAxis, 0.0 };
+	sceneEditor.RotateEntities({ id }, zeroAngle);
 	CHECK_MESSAGE(scene.GetEntity(id) == before, "零角度不应替换实体");
 
-	sceneEditor.RotateEntities({ id }, Core::Rotation3D{ origin, Core::Vector3D{}, 1.0 });
+	const Core::Rotation3D zeroDirection{ origin, zeroAxis, 1.0 };
+	sceneEditor.RotateEntities({ id }, zeroDirection);
 	CHECK_MESSAGE(scene.GetEntity(id) == before, "零轴方向不应替换实体");
 
-	sceneEditor.RotateEntities({ 999999 }, Core::Rotation3D{ origin, zAxis, 1.0 });
+	const Core::Rotation3D rotation{ origin, zAxis, 1.0 };
+	sceneEditor.RotateEntities({ 999999 }, rotation);
 	CHECK_MESSAGE(scene.GetEntity(id) == before, "不存在的标识不应影响现有实体");
 
 	sceneEditor.Undo();

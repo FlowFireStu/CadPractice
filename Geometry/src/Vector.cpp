@@ -58,10 +58,11 @@ double Vector::Dot(const Vector& other) const
 
 Vector Vector::Cross(const Vector& other) const
 {
-	return Vector(
-		m_y * other.m_z - m_z * other.m_y,
-		m_z * other.m_x - m_x * other.m_z,
-		m_x * other.m_y - m_y * other.m_x);
+	const double x = m_y * other.m_z - m_z * other.m_y;
+	const double y = m_z * other.m_x - m_x * other.m_z;
+	const double z = m_x * other.m_y - m_y * other.m_x;
+
+	return Vector(x, y, z);
 }
 
 Vector Vector::operator+(const Vector& other) const
@@ -86,20 +87,20 @@ Vector Vector::operator*(double scalar) const
 
 Point operator+(const Point& origin, const Vector& delta)
 {
-	return Point{
-		origin.x + delta.X(),
-		origin.y + delta.Y(),
-		origin.z + delta.Z()
-	};
+	const double x = origin.x + delta.X();
+	const double y = origin.y + delta.Y();
+	const double z = origin.z + delta.Z();
+
+	return Point{ x, y, z };
 }
 
 Point operator-(const Point& origin, const Vector& delta)
 {
-	return Point{
-		origin.x - delta.X(),
-		origin.y - delta.Y(),
-		origin.z - delta.Z()
-	};
+	const double x = origin.x - delta.X();
+	const double y = origin.y - delta.Y();
+	const double z = origin.z - delta.Z();
+
+	return Point{ x, y, z };
 }
 
 CADPRACTICE_GEOMETRY_NAMESPACE_END
