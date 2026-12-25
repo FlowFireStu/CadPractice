@@ -7,8 +7,12 @@
 #include <vector>
 
 #include <doctest/doctest.h>
+#include <BRep_Builder.hxx>
 #include <IFSelect_ReturnStatus.hxx>
 #include <STEPControl_Writer.hxx>
+#include <TopAbs_ShapeEnum.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopoDS_Compound.hxx>
 #include <TopoDS_Shape.hxx>
 
 #include "Core/AppSignals.h"
@@ -181,4 +185,63 @@ TEST_CASE("FileIO.ImportFailureNotPushed")
 
 	CHECK(!sceneEditor.CanUndo());
 	CheckCounts(scene, renderer, 0, "失败导入后");
+}
+
+TEST_CASE("FileIO.CompoundFlattenedToSolids")
+{
+	const TempDir dir("FileIO.CompoundFlattenedToSolids");
+	const std::filesystem::path path = dir.File("compound.step");
+
+	{
+		STEPControl_Writer writer;
+
+		const Geometry::Shape box = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+		const Geometry::Shape sphere = Geometry::MakeSphere(Geometry::Point{ 50.0, 0.0, 0.0 }, 5.0);
+
+		TopoDS_Compound compound;
+		BRep_Builder builder;
+		builder.MakeCompound(compound);
+		builder.Add(compound, Geometry::ShapeAccess::GetOcctShape(box));
+		builder.Add(compound, Geometry::ShapeAccess::GetOcctShape(sphere));
+
+		REQUIRE_MESSAGE(writer.Transfer(compound, STEPControl_AsIs) == IFSelect_RetDone, "写出复合体应成功");
+		REQUIRE_MESSAGE(writer.Write(path.string().c_str()) == IFSelect_RetDone, "写出文件应成功");
+	}
+
+	const Geometry::ReadResult result = Geometry::ReadShapeFile(path.string());
+
+	REQUIRE_MESSAGE(result.status == Geometry::ReadStatus::Success, "读回复合体应成功");
+	REQUIRE_MESSAGE(result.shapes.size() == 2, ("复合体应展开为两个体，实为 " + std::to_string(result.shapes.size())));
+
+	for (const Geometry::Shape& shape : result.shapes)
+	{
+		CHECK_MESSAGE(shape.GetType() == Geometry::ShapeType::Solid, "复合体展开后的形状应为体");
+	}
+}
+
+TEST_CASE("FileIO.ShellFlattenedToFaces")
+{
+	const TempDir dir("FileIO.ShellFlattenedToFaces");
+	const std::filesystem::path path = dir.File("shell.step");
+
+	{
+		STEPControl_Writer writer;
+
+		const Geometry::Shape box = Geometry::MakeBox(UnitPlacement(), 10.0, 10.0, 10.0);
+		TopExp_Explorer explorer(Geometry::ShapeAccess::GetOcctShape(box), TopAbs_SHELL);
+		REQUIRE_MESSAGE(explorer.More(), "长方体应包含一个壳");
+
+		REQUIRE_MESSAGE(writer.Transfer(explorer.Current(), STEPControl_AsIs) == IFSelect_RetDone, "写出壳应成功");
+		REQUIRE_MESSAGE(writer.Write(path.string().c_str()) == IFSelect_RetDone, "写出文件应成功");
+	}
+
+	const Geometry::ReadResult result = Geometry::ReadShapeFile(path.string());
+
+	REQUIRE_MESSAGE(result.status == Geometry::ReadStatus::Success, "读回壳应成功");
+	REQUIRE_MESSAGE(result.shapes.size() == 6, ("壳应展开为六个面，实为 " + std::to_string(result.shapes.size())));
+
+	for (const Geometry::Shape& shape : result.shapes)
+	{
+		CHECK_MESSAGE(shape.GetType() == Geometry::ShapeType::Face, "壳展开后的形状应为面");
+	}
 }

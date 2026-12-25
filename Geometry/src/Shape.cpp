@@ -20,22 +20,14 @@ ShapeType ToShapeType(TopAbs_ShapeEnum shapeEnum)
 {
 	switch (shapeEnum)
 	{
-	case TopAbs_COMPOUND:
-		return ShapeType::Compound;
-	case TopAbs_COMPSOLID:
-		return ShapeType::CompSolid;
-	case TopAbs_SOLID:
-		return ShapeType::Solid;
-	case TopAbs_SHELL:
-		return ShapeType::Shell;
-	case TopAbs_FACE:
-		return ShapeType::Face;
-	case TopAbs_WIRE:
-		return ShapeType::Wire;
-	case TopAbs_EDGE:
-		return ShapeType::Edge;
 	case TopAbs_VERTEX:
 		return ShapeType::Vertex;
+	case TopAbs_EDGE:
+		return ShapeType::Edge;
+	case TopAbs_FACE:
+		return ShapeType::Face;
+	case TopAbs_SOLID:
+		return ShapeType::Solid;
 	default:
 		return ShapeType::Unknown;
 	}

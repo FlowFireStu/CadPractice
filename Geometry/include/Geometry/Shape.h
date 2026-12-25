@@ -10,17 +10,13 @@
 
 CADPRACTICE_GEOMETRY_NAMESPACE_BEGIN
 
-/** @brief 几何形状类型 */
+/** @brief 几何形状类型；Unknown 只表示空形状或引擎未映射的类型 */
 enum class ShapeType
 {
-	Compound,   //!< 复合体
-	CompSolid,  //!< 复合实体
-	Solid,      //!< 实体
-	Shell,      //!< 壳
-	Face,       //!< 面
-	Wire,       //!< 线框
-	Edge,       //!< 边
 	Vertex,     //!< 顶点
+	Edge,       //!< 边
+	Face,       //!< 面
+	Solid,      //!< 实体
 	Unknown     //!< 未知：引擎返回了未映射的枚举值
 };
 

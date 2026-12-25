@@ -1,10 +1,8 @@
-#include "ParameterDialog.h"
+#include "Helpers/ParameterFields.h"
 
-#include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
-#include <QPushButton>
-#include <QVBoxLayout>
+#include <QWidget>
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
 
@@ -33,27 +31,14 @@ Core::Size3D SizeField::Value() const
 	return Core::Size3D{ x->value(), y->value(), z->value() };
 }
 
-ParameterDialog::ParameterDialog(const QString& title, QWidget* parent)
-	: QDialog(parent)
+ParameterFields::ParameterFields(QFormLayout* form, QWidget* parent)
+	: QObject(parent)
+	, m_form(form)
+	, m_parent(parent)
 {
-	setWindowTitle(title);
-
-	auto* layout = new QVBoxLayout(this);
-	m_form = new QFormLayout();
-	layout->addLayout(m_form);
-
-	m_buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-	layout->addWidget(m_buttons);
-
-	connect(m_buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-	connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-
-	RefreshOkState();
 }
 
-ParameterDialog::~ParameterDialog() = default;
-
-PointField ParameterDialog::AddPointField(const QString& prefix, const Core::Point3D& initial)
+PointField ParameterFields::AddPointField(const QString& prefix, const Core::Point3D& initial)
 {
 	PointField field;
 
@@ -64,7 +49,7 @@ PointField ParameterDialog::AddPointField(const QString& prefix, const Core::Poi
 	return field;
 }
 
-SizeField ParameterDialog::AddSizeField(const Core::Size3D& initial)
+SizeField ParameterFields::AddSizeField(const Core::Size3D& initial)
 {
 	SizeField field;
 
@@ -75,42 +60,36 @@ SizeField ParameterDialog::AddSizeField(const Core::Size3D& initial)
 	return field;
 }
 
-QDoubleSpinBox* ParameterDialog::AddScalar(const QString& label, double initial, bool mustBePositive)
+QDoubleSpinBox* ParameterFields::AddScalar(const QString& label, double initial, bool mustBePositive)
 {
-	double minimum = mustBePositive ? 0.0 : MinimumCoordinate;
+	const double minimum = mustBePositive ? 0.0 : MinimumCoordinate;
 
-	auto* box = new QDoubleSpinBox(this);
+	auto* box = new QDoubleSpinBox(m_parent);
 	box->setRange(minimum, MaximumValue);
 	box->setDecimals(Decimals);
 	box->setSingleStep(StepValue);
 	box->setValue(initial);
 
-	connect(box, &QDoubleSpinBox::valueChanged, this, [this] { RefreshOkState(); });
-
 	m_form->addRow(label, box);
 	if (mustBePositive)
 	{
 		m_positiveFields.push_back(box);
-		RefreshOkState();
+		connect(box, &QDoubleSpinBox::valueChanged, this, [this] { emit validityChanged(); });
+		emit validityChanged();
 	}
 
 	return box;
 }
 
-void ParameterDialog::RefreshOkState()
+bool ParameterFields::AllPositive() const
 {
-	bool ok = true;
-
 	for (const QDoubleSpinBox* box : m_positiveFields)
 	{
 		if (box->value() <= 0.0)
-		{
-			ok = false;
-			break;
-		}
+			return false;
 	}
 
-	m_buttons->button(QDialogButtonBox::Ok)->setEnabled(ok);
+	return true;
 }
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

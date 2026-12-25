@@ -32,22 +32,14 @@ namespace
 	{
 		switch (type)
 		{
-		case Geometry::ShapeType::Compound:
-			return "复合体";
-		case Geometry::ShapeType::CompSolid:
-			return "复合实体";
-		case Geometry::ShapeType::Solid:
-			return "实体";
-		case Geometry::ShapeType::Shell:
-			return "壳";
-		case Geometry::ShapeType::Face:
-			return "面";
-		case Geometry::ShapeType::Wire:
-			return "线框";
-		case Geometry::ShapeType::Edge:
-			return "边";
 		case Geometry::ShapeType::Vertex:
 			return "顶点";
+		case Geometry::ShapeType::Edge:
+			return "边";
+		case Geometry::ShapeType::Face:
+			return "面";
+		case Geometry::ShapeType::Solid:
+			return "实体";
 		case Geometry::ShapeType::Unknown:
 			return "未知";
 		}
@@ -60,6 +52,10 @@ namespace
 	{
 		switch (mode)
 		{
+		case SelectionMode::None:
+			break;
+		case SelectionMode::Shape:
+			return Render::PickMode::Shape;
 		case SelectionMode::Vertex:
 			return Render::PickMode::Vertex;
 		case SelectionMode::Edge:
@@ -68,8 +64,6 @@ namespace
 			return Render::PickMode::Face;
 		case SelectionMode::Solid:
 			return Render::PickMode::Solid;
-		case SelectionMode::None:
-			break;
 		}
 
 		return std::nullopt;

@@ -72,7 +72,7 @@
 
 ### 拾取粒度与子形状标识
 
-`Pick(x, y, mode)` 的 `mode` 取 `Solid` / `Face` / `Edge` / `Vertex`，每次调用前把会用到的模式全部关闭再启用对应模式（`SM_Solid` / `SM_Face` / `SM_Edge` / `SM_Vertex`），不在本模块保存当前模式。`Solid` 映射到 `SM_Solid`：只拾取形状里的实体，独立的点/线/面与壳、线框不可拾；命中后返回整个对象（`subShape` 为空），复合体里命中某个实体子形状也一样。`Face` / `Edge` / `Vertex` 返回 `SubShapeId`；但若命中的子形状就是顶层形状本身（独立的点/线/面按自身粒度拾中），同样返回整个对象（`subShape` 为空）。`SubShapeId` 只在所属顶层形状内唯一，必须与 `RenderHandle` 一起才能确定一个子形状。未知粒度在 `ToVtkSelectionMode` 兜底为 `SM_None`，此时只关闭、不启用任何模式（`SM_None` 不交给拾取器）。
+`Pick(x, y, mode)` 的 `mode` 取 `Shape` / `Solid` / `Face` / `Edge` / `Vertex`，每次调用前把会用到的模式全部关闭再启用对应模式（`SM_Shape` / `SM_Solid` / `SM_Face` / `SM_Edge` / `SM_Vertex`），不在本模块保存当前模式。`Shape` 映射到 `SM_Shape`，把顶层形状当作一个整体拾取，始终返回整个对象（`subShape` 为空）。`Solid` 映射到 `SM_Solid`：只拾取形状里的实体，独立的点/线/面与壳、线框不可拾；命中后同样返回整个对象。`Face` / `Edge` / `Vertex` 返回 `SubShapeId`；但若命中的子形状就是顶层形状本身（独立的点/线/面按自身粒度拾中），同样返回整个对象（`subShape` 为空）。`SubShapeId` 只在所属顶层形状内唯一，必须与 `RenderHandle` 一起才能确定一个子形状。未知粒度在 `ToVtkSelectionMode` 兜底为 `SM_None`，此时只关闭、不启用任何模式（`SM_None` 不交给拾取器）。
 
 `RenderHandle` 在 `AddShape` 里作为 VIS 顶层形状 id 写入；拾取子形状时用被拾中 actor 绑定的形状自己的 `GetId()` 查询，不从 `RenderHandle` 二次转换。`SubShapeId` 与 `IVtk_IdType` 的互转集中在 `Renderer.cpp` 匿名命名空间的命名函数里。拾取器保留上一次 `Pick` 的结果（下一次 `Pick` 开头清空），因此子形状查询须紧接在 `Pick` 之后。
 

@@ -16,6 +16,7 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 enum class SelectionMode
 {
 	None,   //!< 未开启选择
+	Shape,  //!< 选整个顶层形状，不拾取子形状
 	Vertex, //!< 选点
 	Edge,   //!< 选线
 	Face,   //!< 选面

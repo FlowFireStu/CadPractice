@@ -3,19 +3,31 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 add_library(UserInterface SHARED
 	include/UserInterface/UserInterfaceModule.h
 	include/UserInterface/MainWindow.h
-	src/MainWindow.cpp
-	src/MainWindow.ui
-	src/ParameterDialog.cpp
-	src/ParameterDialog.h
-	src/PrimitiveDialogs.cpp
-	src/PrimitiveDialogs.h
-	src/SignalBridge.cpp
-	src/SignalBridge.h
-	src/TransformDialog.cpp
-	src/TransformDialog.h
+	src/MainWindow/MainWindow.cpp
+	src/MainWindow/MainWindow.ui
+	src/PrimitiveDialogs/ParameterDialog.cpp
+	src/PrimitiveDialogs/ParameterDialog.h
+	src/PrimitiveDialogs/PrimitiveDialogs.cpp
+	src/PrimitiveDialogs/PrimitiveDialogs.h
+	src/Helpers/ParameterFields.cpp
+	src/Helpers/ParameterFields.h
+	src/Helpers/SignalBridge.cpp
+	src/Helpers/SignalBridge.h
+	src/ToolWindows/ToolWindow.cpp
+	src/ToolWindows/ToolWindow.h
+	src/ToolWindows/Transform/TransformPanel.cpp
+	src/ToolWindows/Transform/TransformPanel.h
+	src/ToolWindows/Transform/TransformPanel.ui
+	src/ToolWindows/Transform/TranslatePanel.cpp
+	src/ToolWindows/Transform/TranslatePanel.h
+	src/ToolWindows/Transform/RotatePanel.cpp
+	src/ToolWindows/Transform/RotatePanel.h
+	src/ToolWindows/Transform/MirrorPanel.cpp
+	src/ToolWindows/Transform/MirrorPanel.h
 )
 
 target_include_directories(UserInterface PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(UserInterface PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(UserInterface PRIVATE CADPRACTICE_USERINTERFACE_BUILD)
 # 只链接 View：Render::Renderer 的类型经 View 的公共头前置声明即可传递，
 # 引擎接线全在 View 里，因此本模块不查找、不链接、也不包含任何引擎头文件。

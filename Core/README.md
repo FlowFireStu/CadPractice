@@ -136,7 +136,7 @@ class Entity
 
 ### 选择模式与悬停态
 
-选择模式是 `Scene::Impl::selectionMode`，取值见 `SelectionMode.h`：`None` / `Vertex` / `Edge` / `Face` / `Solid`，**互斥**，`None` 表示左键不产生任何效果。`SelectAt` 与 `HoverAt` 在 `None` 下都直接返回——模式判断放在这里而不是窗口层，是为了让"没开选择就选不中"由结构保证，而不是靠每个调用点自觉。
+选择模式是 `Scene::Impl::selectionMode`，取值见 `SelectionMode.h`：`None` / `Vertex` / `Edge` / `Face` / `Solid` / `Shape`，**互斥**，`None` 表示左键不产生任何效果。`Vertex` / `Edge` / `Face` / `Solid` 按粒度拾取，可以命中子形状；`Shape` 对应 `SM_Shape`，只拾取整个顶层形状，不产生子形状目标。`SelectAt` 与 `HoverAt` 在 `None` 下都直接返回——模式判断放在这里而不是窗口层，是为了让"没开选择就选不中"由结构保证，而不是靠每个调用点自觉。
 
 **切换选择模式（含退出到 `None`）都保留已选中的目标**，只清空悬停预览：悬停只表示当前鼠标下的预览，换模式后已经无意义。取消选中由 `ClearSelection` 单独负责，与模式互不影响。
 
@@ -201,7 +201,7 @@ EntityId SceneEditor::AddCylinder(const Point3D& anchor, double radius, double h
 
 **空形状不入场景**：`AddShape` 里先判 `IsEmpty()`，退化输入不会变成实体，也不产生撤销步。
 
-**平移、旋转与镜像**：`TranslateSelected` / `RotateSelected` / `MirrorSelected` 只作用于以整个实体为目标选中的实体，按世界坐标增量调用 `Geometry::Translate`，按 `Rotation3D`（轴心、轴方向、弧度角）调用 `Geometry::Rotate`，或把 `Plane3D`（平面上一点、法向）转成 `Geometry::Plane` 后调用 `Geometry::Mirror`；新 `Entity` 继承原可见性后交给 `ReplaceEntitiesCommand`。零位移/零角度、无效轴/无效平面、无选中项不产生命令，替换会清空选中/悬停。单个实体变换失败（几何层返回空形状）时跳过该实体、原实体保留；全部失败则不入撤销栈。平移、旋转与镜像共用同一段批量替换循环。
+**平移、旋转与镜像**：`TranslateSelected` / `RotateSelected` / `MirrorSelected` 只作用于以整个实体为目标选中的实体，按世界坐标增量调用 `Geometry::Translate`，按 `Rotation3D`（轴心、轴方向、弧度角）调用 `Geometry::Rotate`，或把 `Plane3D`（平面上一点、法向）转成 `Geometry::Plane` 后调用 `Geometry::Mirror`；新 `Entity` 继承原可见性后交给 `ReplaceEntitiesCommand`。零位移/零角度、无效轴/无效平面、无选中项不产生命令，替换会清空选中/悬停（撤销/重做同样如此）。单个实体变换失败（几何层返回空形状）时跳过该实体、原实体保留；全部失败则不入撤销栈。平移、旋转与镜像共用同一段批量替换循环。
 
 ### 朝向是业务决策，在编辑器里给出
 

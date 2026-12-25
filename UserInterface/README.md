@@ -18,7 +18,7 @@
 
 | 信号 | 界面反应 |
 |---|---|
-| `selectionChanged` | 状态栏文案、删除/平移选中菜单置灰、重绘 |
+| `selectionChanged` | 状态栏文案、删除选中菜单置灰、变换窗口已选数量刷新、重绘 |
 | `entitiesChanged` | 清空菜单置灰、重绘 |
 | `undoStateChanged` | 撤销与重做菜单置灰（不重绘） |
 
@@ -46,15 +46,19 @@ Esc 的语义是"取消当前操作"，由窗口层两级分派（`MainWindow::I
 
 用户点"添加圆柱"时，先弹对话框收集底面圆心、半径与高度，再调用 `SceneEditor::AddCylinder(anchor, radius, height)`。**本层只收集数值，不构造任何几何类型**：坐标与尺寸用 `Core/GeometryData.h` 里的 `Point3D` / `Size3D`，它们在 `Core::` 命名空间下，与几何模块无关。用户取消对话框时不调用业务层。
 
-### 参数对话框
+### 目录组织
 
-对话框是**类**，不是收集函数——名字里带 Dialog 的东西本身就该是那个弹窗。两个文件，都在 `src/` 下（内部头，不进公共接口）：
+内部源码按职责分目录，公共头仍只在 `include/UserInterface/` 下：
 
-| 文件 | 内容 |
+| 目录 | 内容 |
 |---|---|
-| `src/ParameterDialog.h` / `.cpp` | 基类，管布局、确定取消按钮、以及"尺寸必须为正"的置灰逻辑；另有 `PointField` / `SizeField` 两个具名字段组 |
-| `src/PrimitiveDialogs.h` / `.cpp` | `BoxDialog` / `CylinderDialog` / `SphereDialog` / `LineDialog` / `RectangleDialog` 五个派生类 |
-| `src/TransformDialog.h` / `.cpp` | `TranslateDialog`，输入三轴位移，交出 `Core::Vector3D` |
+| `src/MainWindow/` | `MainWindow.cpp` / `.ui` |
+| `src/PrimitiveDialogs/` | 仍保留的模态参数对话框：`ParameterDialog` 基类与 `BoxDialog` 等五个图元创建对话框 |
+| `src/Helpers/` | 可复用辅助：参数输入字段搭建 `ParameterFields`（含 `PointField` / `SizeField`），以及把业务信号转成 Qt 信号的 `SignalBridge` |
+| `src/ToolWindows/` | 通用浮动窗口容器 `ToolWindow` |
+| `src/ToolWindows/Transform/` | 变换窗口内容：`TransformPanel` 基类与各自独立的 `TranslatePanel` / `RotatePanel` / `MirrorPanel` 派生类文件 |
+
+### 参数对话框
 
 **对交出 DTO，不交出下标**：`BoxDialog::Anchor()` 返回 `Core::Point3D`，`Size()` 返回 `Core::Size3D`。调用点因此不出现 `values[3]` 这类写法——把 x/y/z 顺序写错在类型上就不可能。
 
@@ -74,13 +78,15 @@ Esc 的语义是"取消当前操作"，由窗口层两级分派（`MainWindow::I
 
 界面上没有"输入序号删除"这类入口，`Scene` 与 `UserInterface` 都不需要把标识暴露给用户。
 
-### 平移、旋转与镜像走选中集合
+### 通用工具窗口与变换内容
 
-平移入口是「编辑 → 平移选中的几何体」（Ctrl+T）：输入世界坐标三轴位移后调用 `SceneEditor::TranslateSelected`；未选中时菜单置灰。与删除一样只作用于整实体选中项，整批一条命令、一步撤销，变换后选中态清空。
+`ToolWindow` 是非模态 `QDialog` 外壳，只负责标题、内容区和 `WA_DeleteOnClose`，不认识 `Core`。工具内容是一个独立 `QWidget`，通过 `SetContent` 嵌入；以后布尔运算等内容直接新增内容类即可。`MainWindow::Impl` 用 `QPointer<ToolWindow>` 跟踪唯一的工具窗口：打开新的之前先关闭旧的，关闭即销毁；窗口关闭（包括被替换）时把选择模式重置为 `None`，选中项保留。三项变换菜单始终可用，窗口打开时按当前整实体选中项刷新已选数量。
 
-旋转入口是「编辑 → 旋转选中的几何体」（Ctrl+R）：`RotateDialog` 输入轴心、轴方向与角度（度），交出 `Core::Rotation3D` 时把角度换算成弧度；**度只存在于界面输入，Core 与几何层一律用弧度**。未选中时同样置灰。
+`TransformPanel` 是第一个内容基类，公共外壳由 `TransformPanel.ui` 描述（目标选择按钮、已选数量、应用按钮），基类持有 `Ui::TransformPanelUi ui` 并暴露 `applied()` 信号；`TranslatePanel` / `RotatePanel` / `MirrorPanel` 分别只持有自己的参数字段并实现 `ApplyTransform`，参数分组仍用代码搭建后插入基类布局。`TransformPanel` 自己接收 `SignalBridge` 并连接 `selectionChanged` / `selectionModeChanged` 刷新数量与选择模式按钮，主窗口不再保存内容指针或代它刷新；打开窗口与窗口 `finished` 时的退出选择模式都集中在 `MainWindow::Impl::OpenTransformWindow`：
 
-镜像入口是「编辑 → 镜像选中的几何体」（Ctrl+M）：`MirrorDialog` 输入平面过点（默认原点）与平面法向（默认世界 Z 轴），交出 `Core::Plane3D`；零法向允许点确定，由业务层判定为空转、不产生撤销步。未选中时同样置灰。
+- 目标数量直接取 `SceneEditor::GetSelectedEntitySummaries()`，由 `selectionChanged` 信号刷新；任何方式选中的整实体都会计数，仅子形状选中的不计入。窗口里只有“选择目标”按钮和“已选 N 个”数量，同处“目标”分组的一行，按钮靠左、数量靠右。
+- "选择目标"按钮与主菜单的点线面体选择同构：它切换的是 `SelectionMode::Shape`（对应 `SM_Shape`，只拾取整个顶层形状）；按钮勾选状态由 `selectionModeChanged` 同步。再点一次或按 Esc 即退出该模式。
+- 平移、旋转、镜像仍从界面输入数值参数；旋转角度在界面内换算成弧度后交给 Core，**度只存在于界面输入**。应用时读取当前整实体选中项与当前输入值，调 `TranslateEntities / RotateEntities / MirrorEntities`；一条命令、一步撤销。提交应用后窗口直接关闭并退出选择模式；替换按既有语义清空选中，不支持在窗口内连续应用。
 
 ### 传递渲染器的原因
 

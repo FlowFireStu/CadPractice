@@ -49,8 +49,6 @@ namespace
 			return SoftHighlightColor;
 		case Render::HighlightLevel::Strong:
 			return StrongHighlightColor;
-		default:
-			break;
 		}
 
 		return DefaultHighlightColor;
@@ -61,14 +59,16 @@ namespace
 	{
 		switch (mode)
 		{
-		case Render::PickMode::Solid:
-			return SM_Solid;
-		case Render::PickMode::Face:
-			return SM_Face;
-		case Render::PickMode::Edge:
-			return SM_Edge;
+		case Render::PickMode::Shape:
+			return SM_Shape;
 		case Render::PickMode::Vertex:
 			return SM_Vertex;
+		case Render::PickMode::Edge:
+			return SM_Edge;
+		case Render::PickMode::Face:
+			return SM_Face;
+		case Render::PickMode::Solid:
+			return SM_Solid;
 		}
 
 		return SM_None;
@@ -78,10 +78,10 @@ namespace
 	void ConfigurePickerMode(IVtkTools_ShapePicker* picker, Render::PickMode mode)
 	{
 		picker->SetSelectionMode(SM_Shape, false);
-		picker->SetSelectionMode(SM_Solid, false);
-		picker->SetSelectionMode(SM_Face, false);
-		picker->SetSelectionMode(SM_Edge, false);
 		picker->SetSelectionMode(SM_Vertex, false);
+		picker->SetSelectionMode(SM_Edge, false);
+		picker->SetSelectionMode(SM_Face, false);
+		picker->SetSelectionMode(SM_Solid, false);
 
 		const IVtk_SelectionMode target = ToVtkSelectionMode(mode);
 		if (target == SM_None)
@@ -432,9 +432,9 @@ std::optional<RenderTarget> Renderer::Pick(double displayX, double displayY, Pic
 	if (!handle.has_value())
 		return std::nullopt;
 
-	if (mode == PickMode::Solid)
+	if (mode == PickMode::Shape || mode == PickMode::Solid)
 	{
-		// 复合体/复合实体里命中的可能是某个实体子形状，体模式仍以整个对象为目标
+		// Shape 选择整个顶层形状；Solid 即使命中的是体内部的子形状也以整个对象为目标
 		return RenderTarget{ *handle, std::nullopt };
 	}
 

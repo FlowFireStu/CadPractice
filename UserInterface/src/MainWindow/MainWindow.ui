@@ -161,7 +161,7 @@
   </action>
   <action name="actionTranslateSelected">
    <property name="text">
-    <string>平移选中的几何体</string>
+     <string>平移</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+T</string>
@@ -169,7 +169,7 @@
   </action>
   <action name="actionRotateSelected">
    <property name="text">
-    <string>旋转选中的几何体</string>
+     <string>旋转</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+R</string>
@@ -177,7 +177,7 @@
   </action>
   <action name="actionMirrorSelected">
    <property name="text">
-    <string>镜像选中的几何体</string>
+     <string>镜像</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+M</string>

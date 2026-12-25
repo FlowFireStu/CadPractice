@@ -14,6 +14,9 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QMetaObject>
+#include <QPointer>
+#include <QPoint>
+#include <QSize>
 #include <QStatusBar>
 #include <QString>
 #include <QVariant>
@@ -24,9 +27,13 @@
 #include "Core/SceneEditor.h"
 #include "Core/SelectionMode.h"
 #include "View/RenderView.h"
-#include "PrimitiveDialogs.h"
-#include "SignalBridge.h"
-#include "TransformDialog.h"
+#include "Helpers/SignalBridge.h"
+#include "PrimitiveDialogs/PrimitiveDialogs.h"
+#include "ToolWindows/ToolWindow.h"
+#include "ToolWindows/Transform/MirrorPanel.h"
+#include "ToolWindows/Transform/RotatePanel.h"
+#include "ToolWindows/Transform/TransformPanel.h"
+#include "ToolWindows/Transform/TranslatePanel.h"
 #include "ui_MainWindow.h"
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
@@ -85,12 +92,12 @@ public:
 	void OnEntitiesChanged();
 	void OnUndoStateChanged();
 
-	/** @brief 进入某个选择模式，None 表示退出选择 */
 	void EnterSelectionMode(Core::SelectionMode mode);
-	/** @brief 清空选择，不改变选择模式 */
 	void CancelSelection();
-	/** @brief Esc：处于选择模式时先退出模式，否则清空选中 */
 	void CancelCurrent();
+
+	void CloseToolWindow();
+	void OpenTransformWindow(TransformPanel* panel, const QString& title);
 
 	void ShowCreationFailure();
 	void RequestRender();
@@ -100,20 +107,21 @@ public:
 
 	std::unique_ptr<Ui::MainWindowUi> ui;
 	View::RenderView* view = nullptr;
-
+	/** @brief 唯一的工具窗口与当前内容；关闭即销毁，由 QPointer 自动置空 */
+	QPointer<ToolWindow> toolWindow;
 	/** @brief 常驻状态栏的模式提示。用常驻控件而非 showMessage，避免与选中信息互相覆盖 */
 	QLabel* modeLabel = nullptr;
 
 	/** @brief 选择模式的互斥动作组，未进入任何模式时全部未选中 */
 	QActionGroup* selectActions = nullptr;
 
-	/** @brief 已向事件循环投递重绘请求，避免同一轮多次全量渲染 */
-	bool renderPending = false;
-
 	std::shared_ptr<Core::AppController> controller;
 
 	/** @brief 声明在 controller 之后：析构时先于 controller 断开信号 */
 	std::unique_ptr<SignalBridge> bridge;
+
+	/** @brief 已向事件循环投递重绘请求，避免同一轮多次全量渲染 */
+	bool renderPending = false;
 };
 
 MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController> controller)
@@ -286,32 +294,20 @@ void MainWindow::Impl::OnActionRemoveSelectedTriggered()
 
 void MainWindow::Impl::OnActionTranslateSelectedTriggered()
 {
-	TranslateDialog dialog(window);
-
-	if (dialog.exec() != QDialog::Accepted)
-		return;
-
-	controller->GetSceneEditor().TranslateSelected(dialog.Delta());
+	CloseToolWindow();
+	OpenTransformWindow(new TranslatePanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("平移"));
 }
 
 void MainWindow::Impl::OnActionRotateSelectedTriggered()
 {
-	RotateDialog dialog(window);
-
-	if (dialog.exec() != QDialog::Accepted)
-		return;
-
-	controller->GetSceneEditor().RotateSelected(dialog.Rotation());
+	CloseToolWindow();
+	OpenTransformWindow(new RotatePanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("旋转"));
 }
 
 void MainWindow::Impl::OnActionMirrorSelectedTriggered()
 {
-	MirrorDialog dialog(window);
-
-	if (dialog.exec() != QDialog::Accepted)
-		return;
-
-	controller->GetSceneEditor().MirrorSelected(dialog.Plane());
+	CloseToolWindow();
+	OpenTransformWindow(new MirrorPanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("镜像"));
 }
 
 void MainWindow::Impl::OnActionOpenFileTriggered()
@@ -383,6 +379,9 @@ void MainWindow::Impl::OnSelectionModeChanged()
 	case Core::SelectionMode::Solid:
 		modeLabel->setText(MainWindow::tr("正在选择：体"));
 		break;
+	case Core::SelectionMode::Shape:
+		modeLabel->setText(MainWindow::tr("正在选择：形状"));
+		break;
 	case Core::SelectionMode::None:
 		modeLabel->clear();
 		break;
@@ -399,9 +398,6 @@ void MainWindow::Impl::OnSelectionChanged()
 	const std::vector<Core::EntitySummary> selected = controller->GetSceneEditor().GetSelectedEntitySummaries();
 
 	ui->actionRemoveSelected->setEnabled(!selected.empty());
-	ui->actionTranslateSelected->setEnabled(!selected.empty());
-	ui->actionRotateSelected->setEnabled(!selected.empty());
-	ui->actionMirrorSelected->setEnabled(!selected.empty());
 
 	if (selected.empty())
 	{
@@ -460,6 +456,41 @@ void MainWindow::Impl::CancelCurrent()
 	{
 		CancelSelection();
 	}
+}
+
+void MainWindow::Impl::CloseToolWindow()
+{
+	if (toolWindow != nullptr)
+		toolWindow->close();
+}
+
+void MainWindow::Impl::OpenTransformWindow(TransformPanel* panel, const QString& title)
+{
+	// 打开窗口时先退出已有选择模式，和窗口关闭时的退出保持对称
+	controller->GetSceneEditor().SetSelectionMode(Core::SelectionMode::None);
+
+	auto* tool = new ToolWindow(title, window);
+	tool->SetContent(panel);
+	tool->adjustSize();
+
+	// 默认停在渲染区右上角内侧，与边缘留出间距；move 使用顶层窗口含边框的位置
+	constexpr int Margin = 12;
+	const QPoint anchor = view->mapToGlobal(QPoint(view->width() - Margin, Margin));
+	const QSize frameSize = tool->frameGeometry().size();
+	tool->move(anchor.x() - frameSize.width(), anchor.y());
+	tool->show();
+	tool->raise();
+	tool->activateWindow();
+
+	connect(panel, &TransformPanel::applied, tool, &QDialog::close);
+
+	// 窗口关闭时退出选择模式；finished 在窗口仍存活时发出，不会像 destroyed 那样在对象析构中途回调
+	connect(tool, &QDialog::finished, window, [this]
+	{
+		controller->GetSceneEditor().SetSelectionMode(Core::SelectionMode::None);
+	});
+
+	toolWindow = tool;
 }
 
 void MainWindow::Impl::ShowCreationFailure()
