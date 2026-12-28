@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -15,6 +17,7 @@
 #include "Core/EntityId.h"
 #include "Core/EntitySummary.h"
 #include "Core/SelectionMode.h"
+#include "Render/RenderIds.h"
 
 namespace Geometry
 {
@@ -156,8 +159,66 @@ public:
 	void FitView();
 
 private:
-	class Impl;
-	std::unique_ptr<Impl> m_impl;
+	/** @brief 实体内的选中目标：空 = 整个实体，有值 = 该实体上的子形状 */
+	using SelectionTarget = std::optional<Render::SubShapeId>;
+
+	/**
+	 * @brief 实体记录：业务状态与它在渲染器里的挂载、选中与悬停态绑成一条
+	 *
+	 * 四者放在同一结构里，结构上不可能不同步。Entity 只管业务状态，
+	 * handle 与交互态由 Scene 维护——这是状态到表现的唯一转换点。
+	 */
+	struct EntityRecord
+	{
+		std::unique_ptr<Entity> entity;
+		std::optional<Render::RenderHandle> handle;  //!< 有值 = 当前已挂载
+		std::set<SelectionTarget> hovered;           //!< 瞬时交互态，至多一个元素
+		std::set<SelectionTarget> selected;          //!< 瞬时交互态，不随命令转移
+	};
+
+	/** @brief 一次拾取的结果：命中的记录与命中的子形状 */
+	struct PickResult
+	{
+		EntityRecord* record = nullptr;
+		SelectionTarget subShape;
+	};
+
+	/**
+	 * @brief 把选中项与悬停项映射成高亮档位，交给渲染器一次设完
+	 *
+	 * 选中态、悬停态与高亮由一次调用同步，不存在"选中了但没高亮"的中间态。
+	 */
+	void ApplyHighlight();
+
+	/** @brief 摘除一条记录并释放渲染挂载，不改信号 */
+	std::unique_ptr<Entity> TakeRecord(EntityId id);
+
+	/** @brief 登记一条记录并挂载渲染，不改信号 */
+	void InsertRecord(EntityId id, std::unique_ptr<Entity> entity);
+
+	/** @brief 是否有悬停目标 */
+	bool HasHover() const;
+
+	/** @brief 是否有选中项 */
+	bool HasSelection() const;
+
+	/**
+	 * @brief 按当前选择模式拾取屏幕坐标下的渲染目标，并反查所属实体记录
+	 * @param displayX 显示坐标横轴，单位像素
+	 * @param displayY 显示坐标纵轴，单位像素
+	 * @return 未开启选择、未命中或句柄未登记时为空
+	 */
+	std::optional<PickResult> PickRecord(double displayX, double displayY);
+
+	Render::Renderer& m_renderer;
+	AppSignals& m_appSignals;
+
+	/** @brief 实体记录表 */
+	std::map<EntityId, EntityRecord> m_records;
+	EntityId m_nextId = 1;
+
+	/** @brief 当前选择模式，None 表示不响应选择 */
+	SelectionMode m_selectionMode = SelectionMode::None;
 };
 
 CADPRACTICE_CORE_NAMESPACE_END

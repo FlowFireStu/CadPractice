@@ -1,6 +1,7 @@
 #include "Scene.h"
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -19,9 +20,6 @@ CADPRACTICE_CORE_NAMESPACE_BEGIN
 
 namespace
 {
-	/** @brief 实体内的选中目标：空 = 整个实体，有值 = 该实体上的子形状 */
-	using SelectionTarget = std::optional<Render::SubShapeId>;
-
 	/**
 	 * @brief 把形状的拓扑类型映射成面向用户的名称
 	 *
@@ -70,206 +68,30 @@ namespace
 	}
 }
 
-class Scene::Impl
-{
-public:
-	Impl(Render::Renderer& renderer, AppSignals& appSignals);
-
-	/**
-	 * @brief 把选中项与悬停项映射成高亮档位，交给渲染器一次设完
-	 *
-	 * 选中态、悬停态与高亮由一次调用同步，不存在"选中了但没高亮"的中间态。
-	 */
-	void ApplyHighlight();
-
-	/** @brief 摘除一条记录并释放渲染挂载，不改信号 */
-	std::unique_ptr<Entity> TakeRecord(EntityId id);
-
-	/** @brief 登记一条记录并挂载渲染，不改信号 */
-	void InsertRecord(EntityId id, std::unique_ptr<Entity> entity);
-
-	/** @brief 是否有悬停目标 */
-	bool HasHover() const;
-
-	/** @brief 是否有选中项 */
-	bool HasSelection() const;
-
-	/**
-	 * @brief 实体记录：业务状态与它在渲染器里的挂载、选中与悬停态绑成一条
-	 *
-	 * 四者放在同一结构里，结构上不可能不同步。Entity 只管业务状态，
-	 * handle 与交互态由 Scene 维护——这是状态到表现的唯一转换点。
-	 */
-	struct EntityRecord
-	{
-		std::unique_ptr<Entity> entity;
-		std::optional<Render::RenderHandle> handle;  //!< 有值 = 当前已挂载
-		std::set<SelectionTarget> hovered;           //!< 瞬时交互态，至多一个元素
-		std::set<SelectionTarget> selected;          //!< 瞬时交互态，不随命令转移
-	};
-
-	/** @brief 一次拾取的结果：命中的记录与命中的子形状 */
-	struct PickResult
-	{
-		EntityRecord* record = nullptr;
-		SelectionTarget subShape;
-	};
-
-	/**
-	 * @brief 按当前选择模式拾取屏幕坐标下的渲染目标，并反查所属实体记录
-	 * @param displayX 显示坐标横轴，单位像素
-	 * @param displayY 显示坐标纵轴，单位像素
-	 * @return 未开启选择、未命中或句柄未登记时为空
-	 */
-	std::optional<PickResult> PickRecord(double displayX, double displayY);
-
-	Render::Renderer& renderer;
-	AppSignals& appSignals;
-
-	/** @brief 实体记录表 */
-	std::map<EntityId, EntityRecord> records;
-	EntityId nextId = 1;
-
-	/** @brief 当前选择模式，None 表示不响应选择 */
-	SelectionMode selectionMode = SelectionMode::None;
-};
-
-Scene::Impl::Impl(Render::Renderer& renderer, AppSignals& appSignals)
-	: renderer(renderer)
-	, appSignals(appSignals)
-{
-}
-
-void Scene::Impl::ApplyHighlight()
-{
-	// 每个目标只出现一次；选中与悬停落在同一目标时保留选中的档位。
-	std::map<Render::RenderTarget, Render::HighlightLevel> levels;
-
-	for (const auto& entry : records)
-	{
-		const EntityRecord& record = entry.second;
-		if (!record.handle.has_value())
-			continue;
-
-		for (const SelectionTarget& target : record.hovered)
-		{
-			levels[Render::RenderTarget{ *record.handle, target }] = Render::HighlightLevel::Soft;
-		}
-
-		for (const SelectionTarget& target : record.selected)
-		{
-			levels[Render::RenderTarget{ *record.handle, target }] = Render::HighlightLevel::Strong;
-		}
-	}
-
-	renderer.SetHighlighted(levels);
-}
-
-std::optional<Scene::Impl::PickResult> Scene::Impl::PickRecord(double displayX, double displayY)
-{
-	// 未开启选择模式时左键不产生任何效果
-	const std::optional<Render::PickMode> pickMode = ToPickMode(selectionMode);
-	if (!pickMode.has_value())
-		return std::nullopt;
-
-	// 第一级：坐标 → 渲染目标。渲染器内部完成拾取。
-	const std::optional<Render::RenderTarget> picked = renderer.Pick(displayX, displayY, *pickMode);
-	if (!picked.has_value())
-		return std::nullopt;
-
-	// 第二级：渲染句柄 → 实体记录。线性扫实体记录，比对挂载句柄。
-	// 隐藏的实体没有句柄，天然不会被命中。
-	for (auto& entry : records)
-	{
-		EntityRecord& record = entry.second;
-		if (record.handle.has_value() && *record.handle == picked->handle)
-			return PickResult{ &record, picked->subShape };
-	}
-
-	return std::nullopt;
-}
-
-std::unique_ptr<Entity> Scene::Impl::TakeRecord(EntityId id)
-{
-	const auto it = records.find(id);
-
-	if (it == records.end())
-		return nullptr;
-
-	std::unique_ptr<Entity> entity = std::move(it->second.entity);
-
-	// 摘除 actor，但不改实体的显隐状态：撤销时按原意图恢复。
-	if (it->second.handle.has_value())
-	{
-		renderer.RemoveObject(*it->second.handle);
-	}
-
-	records.erase(it);
-
-	return entity;
-}
-
-void Scene::Impl::InsertRecord(EntityId id, std::unique_ptr<Entity> entity)
-{
-	if (entity == nullptr)
-		return;
-
-	EntityRecord record;
-	record.entity = std::move(entity);
-	if (record.entity->IsVisible())
-	{
-		record.handle = renderer.AddShape(record.entity->GetShape());
-	}
-
-	TakeRecord(id);
-	records.emplace(id, std::move(record));
-}
-
-bool Scene::Impl::HasHover() const
-{
-	for (const auto& record : records)
-	{
-		if (!record.second.hovered.empty())
-			return true;
-	}
-
-	return false;
-}
-
-bool Scene::Impl::HasSelection() const
-{
-	for (const auto& record : records)
-	{
-		if (!record.second.selected.empty())
-			return true;
-	}
-
-	return false;
-}
-
 Scene::Scene(Render::Renderer& renderer, AppSignals& appSignals)
-	: m_impl(std::make_unique<Impl>(renderer, appSignals))
+	: m_renderer(renderer)
+	, m_appSignals(appSignals)
 {
 }
 
 Scene::~Scene()
 {
 	// 场景析构时先把自己的渲染对象全部摘除，渲染器引用此刻必然有效。
-	for (auto& record : m_impl->records)
+	for (auto& record : m_records)
 	{
 		if (record.second.handle.has_value())
 		{
-			m_impl->renderer.RemoveObject(*record.second.handle);
+			m_renderer.RemoveObject(*record.second.handle);
 		}
 	}
 }
 
 EntityId Scene::AddShape(const Geometry::Shape& shape)
 {
-	const EntityId id = m_impl->nextId++;
+	const EntityId id = m_nextId++;
 
-	m_impl->InsertRecord(id, std::make_unique<Entity>(shape));
-	m_impl->appSignals.entitiesChanged.Emit();
+	InsertRecord(id, std::make_unique<Entity>(shape));
+	m_appSignals.entitiesChanged.Emit();
 
 	return id;
 }
@@ -284,13 +106,13 @@ std::vector<EntityId> Scene::AddShapes(const std::vector<Geometry::Shape>& shape
 
 	for (const Geometry::Shape& shape : shapes)
 	{
-		const EntityId id = m_impl->nextId++;
-		m_impl->InsertRecord(id, std::make_unique<Entity>(shape));
+		const EntityId id = m_nextId++;
+		InsertRecord(id, std::make_unique<Entity>(shape));
 		ids.push_back(id);
 	}
 
 	// 一次发完：逐个发会让订阅者看到 N 次中间状态
-	m_impl->appSignals.entitiesChanged.Emit();
+	m_appSignals.entitiesChanged.Emit();
 
 	return ids;
 }
@@ -300,17 +122,17 @@ std::unique_ptr<Entity> Scene::ReplaceEntity(EntityId id, std::unique_ptr<Entity
 	if (entity == nullptr)
 		return nullptr;
 
-	const auto it = m_impl->records.find(id);
-	const bool wasSelected = it != m_impl->records.end() && !it->second.selected.empty();
-	std::unique_ptr<Entity> replaced = m_impl->TakeRecord(id);
+	const auto it = m_records.find(id);
+	const bool wasSelected = it != m_records.end() && !it->second.selected.empty();
+	std::unique_ptr<Entity> replaced = TakeRecord(id);
 
-	m_impl->InsertRecord(id, std::move(entity));
-	m_impl->appSignals.entitiesChanged.Emit();
+	InsertRecord(id, std::move(entity));
+	m_appSignals.entitiesChanged.Emit();
 
 	// 记录被替换后选中态归零：原记录若被选中，选中集合确实少了一项
 	if (wasSelected)
 	{
-		m_impl->appSignals.selectionChanged.Emit();
+		m_appSignals.selectionChanged.Emit();
 	}
 
 	return replaced;
@@ -331,25 +153,25 @@ std::map<EntityId, std::unique_ptr<Entity>> Scene::ReplaceEntities(std::map<Enti
 		if (entry.second == nullptr)
 			continue;
 
-		const auto it = m_impl->records.find(entry.first);
-		if (it != m_impl->records.end())
+		const auto it = m_records.find(entry.first);
+		if (it != m_records.end())
 		{
 			replacedSelected = replacedSelected || !it->second.selected.empty();
-			replaced.emplace(entry.first, m_impl->TakeRecord(entry.first));
+			replaced.emplace(entry.first, TakeRecord(entry.first));
 		}
 
-		m_impl->InsertRecord(entry.first, std::move(entry.second));
+		InsertRecord(entry.first, std::move(entry.second));
 		inserted = true;
 	}
 
 	if (inserted)
 	{
-		m_impl->appSignals.entitiesChanged.Emit();
+		m_appSignals.entitiesChanged.Emit();
 	}
 
 	if (replacedSelected)
 	{
-		m_impl->appSignals.selectionChanged.Emit();
+		m_appSignals.selectionChanged.Emit();
 	}
 
 	return replaced;
@@ -357,19 +179,19 @@ std::map<EntityId, std::unique_ptr<Entity>> Scene::ReplaceEntities(std::map<Enti
 
 std::unique_ptr<Entity> Scene::TakeEntity(EntityId id)
 {
-	const auto it = m_impl->records.find(id);
+	const auto it = m_records.find(id);
 
-	if (it == m_impl->records.end())
+	if (it == m_records.end())
 		return nullptr;
 
 	const bool wasSelected = !it->second.selected.empty();
-	std::unique_ptr<Entity> entity = m_impl->TakeRecord(id);
+	std::unique_ptr<Entity> entity = TakeRecord(id);
 
-	m_impl->appSignals.entitiesChanged.Emit();
+	m_appSignals.entitiesChanged.Emit();
 
 	if (wasSelected)
 	{
-		m_impl->appSignals.selectionChanged.Emit();
+		m_appSignals.selectionChanged.Emit();
 	}
 
 	return entity;
@@ -382,23 +204,23 @@ std::map<EntityId, std::unique_ptr<Entity>> Scene::TakeEntities(const std::vecto
 
 	for (const EntityId id : ids)
 	{
-		const auto it = m_impl->records.find(id);
+		const auto it = m_records.find(id);
 
-		if (it == m_impl->records.end())
+		if (it == m_records.end())
 			continue;
 
 		removedSelected = removedSelected || !it->second.selected.empty();
-		entities.emplace(id, m_impl->TakeRecord(id));
+		entities.emplace(id, TakeRecord(id));
 	}
 
 	if (!entities.empty())
 	{
-		m_impl->appSignals.entitiesChanged.Emit();
+		m_appSignals.entitiesChanged.Emit();
 	}
 
 	if (removedSelected)
 	{
-		m_impl->appSignals.selectionChanged.Emit();
+		m_appSignals.selectionChanged.Emit();
 	}
 
 	return entities;
@@ -406,9 +228,9 @@ std::map<EntityId, std::unique_ptr<Entity>> Scene::TakeEntities(const std::vecto
 
 const Entity* Scene::GetEntity(EntityId id) const
 {
-	const auto it = m_impl->records.find(id);
+	const auto it = m_records.find(id);
 
-	if (it == m_impl->records.end())
+	if (it == m_records.end())
 		return nullptr;
 
 	return it->second.entity.get();
@@ -417,9 +239,9 @@ const Entity* Scene::GetEntity(EntityId id) const
 std::vector<EntityId> Scene::GetEntityIds() const
 {
 	std::vector<EntityId> ids;
-	ids.reserve(m_impl->records.size());
+	ids.reserve(m_records.size());
 
-	for (const auto& record : m_impl->records)
+	for (const auto& record : m_records)
 	{
 		ids.push_back(record.first);
 	}
@@ -429,40 +251,40 @@ std::vector<EntityId> Scene::GetEntityIds() const
 
 std::size_t Scene::GetEntityCount() const
 {
-	return m_impl->records.size();
+	return m_records.size();
 }
 
 void Scene::SetSelectionMode(SelectionMode mode)
 {
-	if (m_impl->selectionMode == mode)
+	if (m_selectionMode == mode)
 		return;
 
-	m_impl->selectionMode = mode;
+	m_selectionMode = mode;
 
-	const bool hadHover = m_impl->HasHover();
+	const bool hadHover = HasHover();
 
-	for (auto& entry : m_impl->records)
+	for (auto& entry : m_records)
 	{
 		entry.second.hovered.clear();
 	}
 
-	m_impl->ApplyHighlight();
+	ApplyHighlight();
 
-	m_impl->appSignals.selectionModeChanged.Emit();
+	m_appSignals.selectionModeChanged.Emit();
 	if (hadHover)
 	{
-		m_impl->appSignals.hoverChanged.Emit();
+		m_appSignals.hoverChanged.Emit();
 	}
 }
 
 SelectionMode Scene::GetSelectionMode() const
 {
-	return m_impl->selectionMode;
+	return m_selectionMode;
 }
 
 void Scene::HoverAt(double displayX, double displayY)
 {
-	const std::optional<Impl::PickResult> picked = m_impl->PickRecord(displayX, displayY);
+	const std::optional<PickResult> picked = PickRecord(displayX, displayY);
 	if (!picked.has_value())
 	{
 		ClearHover();
@@ -472,9 +294,9 @@ void Scene::HoverAt(double displayX, double displayY)
 	bool changed = false;
 
 	// 悬停只允许落在一个目标上，其余记录上残留的悬停一并清掉
-	for (auto& entry : m_impl->records)
+	for (auto& entry : m_records)
 	{
-		Impl::EntityRecord& record = entry.second;
+		EntityRecord& record = entry.second;
 		if (&record != picked->record && !record.hovered.empty())
 		{
 			record.hovered.clear();
@@ -482,7 +304,7 @@ void Scene::HoverAt(double displayX, double displayY)
 		}
 	}
 
-	Impl::EntityRecord& hoveredRecord = *picked->record;
+	EntityRecord& hoveredRecord = *picked->record;
 	const bool same = hoveredRecord.hovered.count(picked->subShape) > 0;
 	if (!same)
 	{
@@ -494,56 +316,56 @@ void Scene::HoverAt(double displayX, double displayY)
 	if (!changed)
 		return;
 
-	m_impl->ApplyHighlight();
-	m_impl->appSignals.hoverChanged.Emit();
+	ApplyHighlight();
+	m_appSignals.hoverChanged.Emit();
 }
 
 void Scene::ClearHover()
 {
-	if (!m_impl->HasHover())
+	if (!HasHover())
 		return;
 
-	for (auto& record : m_impl->records)
+	for (auto& record : m_records)
 	{
 		record.second.hovered.clear();
 	}
 
-	m_impl->ApplyHighlight();
-	m_impl->appSignals.hoverChanged.Emit();
+	ApplyHighlight();
+	m_appSignals.hoverChanged.Emit();
 }
 
 void Scene::SelectAt(double displayX, double displayY)
 {
-	const std::optional<Impl::PickResult> picked = m_impl->PickRecord(displayX, displayY);
+	const std::optional<PickResult> picked = PickRecord(displayX, displayY);
 	if (!picked.has_value())
 		return;
 
 	if (!picked->record->selected.insert(picked->subShape).second)
 		return;
 
-	m_impl->ApplyHighlight();
-	m_impl->appSignals.selectionChanged.Emit();
+	ApplyHighlight();
+	m_appSignals.selectionChanged.Emit();
 }
 
 void Scene::ClearSelection()
 {
-	if (!m_impl->HasSelection())
+	if (!HasSelection())
 		return;
 
-	for (auto& record : m_impl->records)
+	for (auto& record : m_records)
 	{
 		record.second.selected.clear();
 	}
 
-	m_impl->ApplyHighlight();
-	m_impl->appSignals.selectionChanged.Emit();
+	ApplyHighlight();
+	m_appSignals.selectionChanged.Emit();
 }
 
 std::vector<EntityId> Scene::GetSelectedEntityIds() const
 {
 	std::vector<EntityId> ids;
 
-	for (const auto& record : m_impl->records)
+	for (const auto& record : m_records)
 	{
 		if (record.second.selected.count(std::nullopt) > 0)
 		{
@@ -558,7 +380,7 @@ std::vector<EntitySummary> Scene::GetSelectedEntitySummaries() const
 {
 	std::vector<EntitySummary> summaries;
 
-	for (const auto& record : m_impl->records)
+	for (const auto& record : m_records)
 	{
 		if (record.second.selected.count(std::nullopt) <= 0)
 			continue;
@@ -576,7 +398,114 @@ std::vector<EntitySummary> Scene::GetSelectedEntitySummaries() const
 
 void Scene::FitView()
 {
-	m_impl->renderer.ResetCamera();
+	m_renderer.ResetCamera();
+}
+
+void Scene::ApplyHighlight()
+{
+	// 每个目标只出现一次；选中与悬停落在同一目标时保留选中的档位。
+	std::map<Render::RenderTarget, Render::HighlightLevel> levels;
+
+	for (const auto& entry : m_records)
+	{
+		const EntityRecord& record = entry.second;
+		if (!record.handle.has_value())
+			continue;
+
+		for (const SelectionTarget& target : record.hovered)
+		{
+			levels[Render::RenderTarget{ *record.handle, target }] = Render::HighlightLevel::Soft;
+		}
+
+		for (const SelectionTarget& target : record.selected)
+		{
+			levels[Render::RenderTarget{ *record.handle, target }] = Render::HighlightLevel::Strong;
+		}
+	}
+
+	m_renderer.SetHighlighted(levels);
+}
+
+std::unique_ptr<Entity> Scene::TakeRecord(EntityId id)
+{
+	const auto it = m_records.find(id);
+
+	if (it == m_records.end())
+		return nullptr;
+
+	std::unique_ptr<Entity> entity = std::move(it->second.entity);
+
+	// 摘除 actor，但不改实体的显隐状态：撤销时按原意图恢复。
+	if (it->second.handle.has_value())
+	{
+		m_renderer.RemoveObject(*it->second.handle);
+	}
+
+	m_records.erase(it);
+
+	return entity;
+}
+
+void Scene::InsertRecord(EntityId id, std::unique_ptr<Entity> entity)
+{
+	if (entity == nullptr)
+		return;
+
+	EntityRecord record;
+	record.entity = std::move(entity);
+	if (record.entity->IsVisible())
+	{
+		record.handle = m_renderer.AddShape(record.entity->GetShape());
+	}
+
+	TakeRecord(id);
+	m_records.emplace(id, std::move(record));
+}
+
+bool Scene::HasHover() const
+{
+	for (const auto& record : m_records)
+	{
+		if (!record.second.hovered.empty())
+			return true;
+	}
+
+	return false;
+}
+
+bool Scene::HasSelection() const
+{
+	for (const auto& record : m_records)
+	{
+		if (!record.second.selected.empty())
+			return true;
+	}
+
+	return false;
+}
+
+std::optional<Scene::PickResult> Scene::PickRecord(double displayX, double displayY)
+{
+	// 未开启选择模式时左键不产生任何效果
+	const std::optional<Render::PickMode> pickMode = ToPickMode(m_selectionMode);
+	if (!pickMode.has_value())
+		return std::nullopt;
+
+	// 第一级：坐标 → 渲染目标。渲染器内部完成拾取。
+	const std::optional<Render::RenderTarget> picked = m_renderer.Pick(displayX, displayY, *pickMode);
+	if (!picked.has_value())
+		return std::nullopt;
+
+	// 第二级：渲染句柄 → 实体记录。线性扫实体记录，比对挂载句柄。
+	// 隐藏的实体没有句柄，天然不会被命中。
+	for (auto& entry : m_records)
+	{
+		EntityRecord& record = entry.second;
+		if (record.handle.has_value() && *record.handle == picked->handle)
+			return PickResult{ &record, picked->subShape };
+	}
+
+	return std::nullopt;
 }
 
 CADPRACTICE_CORE_NAMESPACE_END
