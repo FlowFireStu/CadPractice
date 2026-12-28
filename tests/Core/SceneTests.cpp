@@ -8,7 +8,7 @@
 #include <doctest/doctest.h>
 
 #include "Core/AppSignals.h"
-#include "Core/Scene.h"
+#include "Scene.h"
 #include "Core/SceneEditor.h"
 #include "Core/Signal.h"
 #include "Geometry/Direction.h"

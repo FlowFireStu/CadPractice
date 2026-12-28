@@ -1,9 +1,9 @@
-#include "Core/Commands.h"
+#include "Command/Commands.h"
 
 #include <utility>
 #include <vector>
 
-#include "Core/Scene.h"
+#include "Scene.h"
 #include "Entity.h"
 #include "Geometry/Shape.h"
 

@@ -6,8 +6,8 @@
 #include <utility>
 
 #include "Core/AppSignals.h"
-#include "Core/Commands.h"
-#include "Core/Scene.h"
+#include "Command/Commands.h"
+#include "Scene.h"
 #include "Entity.h"
 #include "Geometry/Direction.h"
 #include "Geometry/Plane.h"

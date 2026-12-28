@@ -1,30 +1,31 @@
 add_library(Core SHARED
 	include/Core/AppController.h
 	include/Core/AppSignals.h
-	include/Core/Command.h
-	include/Core/Commands.h
 	include/Core/CoreModule.h
 	include/Core/Editor.h
 	include/Core/EntityId.h
 	include/Core/EntitySummary.h
 	include/Core/GeometryData.h
-	include/Core/Scene.h
 	include/Core/SceneEditor.h
 	include/Core/SelectionMode.h
 	include/Core/Signal.h
 	src/AppController.cpp
-	src/CommandStack.cpp
-	src/CommandStack.h
-	src/Commands.cpp
-	src/Editor.cpp
+	src/Command/Command.h
+	src/Command/Commands.h
+	src/Command/CommandStack.cpp
+	src/Command/CommandStack.h
+	src/Command/Commands.cpp
+	src/Editor/Editor.cpp
+	src/Editor/SceneEditor.cpp
 	src/Entity.cpp
 	src/Entity.h
 	src/Scene.cpp
-	src/SceneEditor.cpp
+	src/Scene.h
 	src/Signal.cpp
 )
 
 target_include_directories(Core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(Core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(Core PRIVATE CADPRACTICE_CORE_BUILD)
 target_link_libraries(Core PRIVATE
 	Geometry

@@ -1,10 +1,10 @@
-#include "CommandStack.h"
+#include "Command/CommandStack.h"
 
 #include <utility>
 #include <vector>
 
 #include "Core/AppSignals.h"
-#include "Core/Command.h"
+#include "Command/Command.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 

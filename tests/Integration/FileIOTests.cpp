@@ -16,7 +16,7 @@
 #include <TopoDS_Shape.hxx>
 
 #include "Core/AppSignals.h"
-#include "Core/Scene.h"
+#include "Scene.h"
 #include "Core/SceneEditor.h"
 #include "Geometry/Direction.h"
 #include "Geometry/Placement.h"

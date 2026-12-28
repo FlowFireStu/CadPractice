@@ -1,7 +1,7 @@
 #include "Core/AppController.h"
 
 #include "Core/AppSignals.h"
-#include "Core/Scene.h"
+#include "Scene.h"
 #include "Core/SceneEditor.h"
 #include "Render/Renderer.h"
 

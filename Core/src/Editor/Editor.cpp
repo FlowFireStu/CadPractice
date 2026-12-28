@@ -3,8 +3,8 @@
 #include <utility>
 
 #include "Core/AppSignals.h"
-#include "Core/Command.h"
-#include "CommandStack.h"
+#include "Command/Command.h"
+#include "Command/CommandStack.h"
 
 CADPRACTICE_CORE_NAMESPACE_BEGIN
 

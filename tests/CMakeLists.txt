@@ -54,11 +54,13 @@ cadpractice_add_doctest_test(SceneTests
 	Core/SceneTests.cpp
 )
 target_link_libraries(SceneTests PRIVATE Core Geometry Render)
+target_include_directories(SceneTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../Core/src)
 
 cadpractice_add_doctest_test(FileIOTests
 	Integration/FileIOTests.cpp
 )
 target_link_libraries(FileIOTests PRIVATE Core Geometry Render TKDESTEP TKXSBase)
+target_include_directories(FileIOTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../Core/src)
 
 get_filename_component(MSVC_TOOL_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
 set(DUMPBIN_PATH "${MSVC_TOOL_BIN_DIR}/dumpbin.exe")

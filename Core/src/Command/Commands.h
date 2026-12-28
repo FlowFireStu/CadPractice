@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 
-#include "Core/Command.h"
+#include "Command/Command.h"
 #include "Core/CoreModule.h"
 #include "Core/EntityId.h"
 
@@ -28,7 +28,7 @@ class Scene;
  * 只负责把给定形状放进场景，不决定造什么形状、摆在哪里——那是业务层的判断。
  * 因此布尔运算、草图等将来产生的形状同样可以走本命令，不必新增命令类。
  */
-class CADPRACTICE_CORE_API AddShapesCommand final : public Command
+class AddShapesCommand final : public Command
 {
 public:
 	/**
@@ -65,7 +65,7 @@ private:
  * 单个实体只是本命令元素数为 1 的特例，清空则是元素为全部实体的特例，
  * 因此不为它们单开命令类。
  */
-class CADPRACTICE_CORE_API RemoveEntitiesCommand final : public Command
+class RemoveEntitiesCommand final : public Command
 {
 public:
 	/**
@@ -92,7 +92,7 @@ private:
  * 只负责把新实体换入、把旧实体收回；新形状怎么算由业务层决定。
  * 命令只持有实体，不认识平移、旋转等具体变换。
  */
-class CADPRACTICE_CORE_API ReplaceEntitiesCommand final : public Command
+class ReplaceEntitiesCommand final : public Command
 {
 public:
 	/**
