@@ -29,10 +29,13 @@
 #include "View/RenderView.h"
 #include "Helpers/SignalBridge.h"
 #include "PrimitiveDialogs/PrimitiveDialogs.h"
+#include "ToolWindows/Boolean/CommonPanel.h"
+#include "ToolWindows/Boolean/CutPanel.h"
+#include "ToolWindows/Boolean/UnionPanel.h"
+#include "ToolWindows/ToolPanel.h"
 #include "ToolWindows/ToolWindow.h"
 #include "ToolWindows/Transform/MirrorPanel.h"
 #include "ToolWindows/Transform/RotatePanel.h"
-#include "ToolWindows/Transform/TransformPanel.h"
 #include "ToolWindows/Transform/TranslatePanel.h"
 #include "ui_MainWindow.h"
 
@@ -80,6 +83,9 @@ public:
 	void OnActionTranslateSelectedTriggered();
 	void OnActionRotateSelectedTriggered();
 	void OnActionMirrorSelectedTriggered();
+	void OnActionBooleanFuseTriggered();
+	void OnActionBooleanCutTriggered();
+	void OnActionBooleanCommonTriggered();
 	void OnActionOpenFileTriggered();
 	void OnActionSelectTriggered(QAction* action, bool checked);
 
@@ -97,7 +103,7 @@ public:
 	void CancelCurrent();
 
 	void CloseToolWindow();
-	void OpenTransformWindow(TransformPanel* panel, const QString& title);
+	void OpenToolWindow(ToolPanel* panel, const QString& title);
 
 	void ShowCreationFailure();
 	void RequestRender();
@@ -179,6 +185,9 @@ MainWindow::Impl::Impl(QMainWindow* window, std::shared_ptr<Core::AppController>
 	connect(ui->actionTranslateSelected, &QAction::triggered, window, [this] { OnActionTranslateSelectedTriggered(); });
 	connect(ui->actionRotateSelected, &QAction::triggered, window, [this] { OnActionRotateSelectedTriggered(); });
 	connect(ui->actionMirrorSelected, &QAction::triggered, window, [this] { OnActionMirrorSelectedTriggered(); });
+	connect(ui->actionBooleanFuse, &QAction::triggered, window, [this] { OnActionBooleanFuseTriggered(); });
+	connect(ui->actionBooleanCut, &QAction::triggered, window, [this] { OnActionBooleanCutTriggered(); });
+	connect(ui->actionBooleanCommon, &QAction::triggered, window, [this] { OnActionBooleanCommonTriggered(); });
 	connect(ui->actionCancelSelection, &QAction::triggered, window, [this] { CancelSelection(); });
 	connect(ui->actionExitSelectionMode, &QAction::triggered, window, [this] { EnterSelectionMode(Core::SelectionMode::None); });
 	connect(view, &View::RenderView::leftButtonPressed, window, [this](double displayX, double displayY) { OnViewLeftButtonPressed(displayX, displayY); });
@@ -295,19 +304,37 @@ void MainWindow::Impl::OnActionRemoveSelectedTriggered()
 void MainWindow::Impl::OnActionTranslateSelectedTriggered()
 {
 	CloseToolWindow();
-	OpenTransformWindow(new TranslatePanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("平移"));
+	OpenToolWindow(new TranslatePanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("平移"));
 }
 
 void MainWindow::Impl::OnActionRotateSelectedTriggered()
 {
 	CloseToolWindow();
-	OpenTransformWindow(new RotatePanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("旋转"));
+	OpenToolWindow(new RotatePanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("旋转"));
 }
 
 void MainWindow::Impl::OnActionMirrorSelectedTriggered()
 {
 	CloseToolWindow();
-	OpenTransformWindow(new MirrorPanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("镜像"));
+	OpenToolWindow(new MirrorPanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("镜像"));
+}
+
+void MainWindow::Impl::OnActionBooleanFuseTriggered()
+{
+	CloseToolWindow();
+	OpenToolWindow(new UnionPanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("布尔 · 并"));
+}
+
+void MainWindow::Impl::OnActionBooleanCutTriggered()
+{
+	CloseToolWindow();
+	OpenToolWindow(new CutPanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("布尔 · 差"));
+}
+
+void MainWindow::Impl::OnActionBooleanCommonTriggered()
+{
+	CloseToolWindow();
+	OpenToolWindow(new CommonPanel(controller->GetSceneEditor(), *bridge), MainWindow::tr("布尔 · 交"));
 }
 
 void MainWindow::Impl::OnActionOpenFileTriggered()
@@ -464,7 +491,7 @@ void MainWindow::Impl::CloseToolWindow()
 		toolWindow->close();
 }
 
-void MainWindow::Impl::OpenTransformWindow(TransformPanel* panel, const QString& title)
+void MainWindow::Impl::OpenToolWindow(ToolPanel* panel, const QString& title)
 {
 	// 打开窗口时先退出已有选择模式，和窗口关闭时的退出保持对称
 	controller->GetSceneEditor().SetSelectionMode(Core::SelectionMode::None);
@@ -482,7 +509,7 @@ void MainWindow::Impl::OpenTransformWindow(TransformPanel* panel, const QString&
 	tool->raise();
 	tool->activateWindow();
 
-	connect(panel, &TransformPanel::applied, tool, &QDialog::close);
+	connect(panel, &ToolPanel::applied, tool, &QDialog::close);
 
 	// 窗口关闭时退出选择模式；finished 在窗口仍存活时发出，不会像 destroyed 那样在对象析构中途回调
 	connect(tool, &QDialog::finished, window, [this]

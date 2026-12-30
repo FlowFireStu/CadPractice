@@ -597,3 +597,159 @@ TEST_CASE("Scene.MirrorNoOpNotPushed")
 	sceneEditor.Undo();
 	CHECK_MESSAGE(scene.GetEntityCount() == 0, "空转镜像不应入撤销栈，撤销一次应回到添加前");
 }
+
+TEST_CASE("Scene.FuseEntitiesAddsResultAndReplacesTargets")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId first = AddTestBox(sceneEditor, 0.0);
+	const Core::EntityId second = AddTestBox(sceneEditor, 50.0);
+	REQUIRE(first != 0);
+	REQUIRE(second != 0);
+	const std::vector<Core::EntityId> original{ first, second };
+
+	const bool applied = sceneEditor.FuseEntities({ first, second });
+	REQUIRE_MESSAGE(applied, "重叠长方体求并应成功");
+	CheckCounts(scene, renderer, 1, "求并后");
+
+	const std::vector<Core::EntityId> resultIds = scene.GetEntityIds();
+	REQUIRE(resultIds.size() == 1);
+	const Core::EntityId resultId = resultIds.front();
+	CHECK(resultId != first);
+	CHECK(resultId != second);
+
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntityCount() == 3, "第一次撤销应恢复目标、保留结果");
+	CHECK(scene.GetEntity(first) != nullptr);
+	CHECK(scene.GetEntity(second) != nullptr);
+
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntityIds() == original, "第二次撤销应移除结果并恢复原场景");
+	CheckCounts(scene, renderer, 2, "撤销求并后");
+
+	sceneEditor.Redo();
+	CHECK(scene.GetEntityCount() == 3);
+	sceneEditor.Redo();
+	CHECK_MESSAGE(scene.GetEntityIds() == resultIds, "重做求并后应只剩结果且标识不变");
+	CheckCounts(scene, renderer, 1, "重做求并后");
+}
+
+TEST_CASE("Scene.CutEntitiesKeepOptions")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId target = AddTestBox(sceneEditor, 0.0);
+	const Core::EntityId tool = AddTestBox(sceneEditor, 50.0);
+	REQUIRE(target != 0);
+	REQUIRE(tool != 0);
+	const std::vector<Core::EntityId> original{ target, tool };
+
+	REQUIRE_MESSAGE(sceneEditor.CutEntities({ target }, { tool }, true), "保留工具的求差应成功");
+	CheckCounts(scene, renderer, 2, "保留工具的求差后");
+	CHECK_MESSAGE(scene.GetEntity(target) == nullptr, "目标应被替换");
+	CHECK_MESSAGE(scene.GetEntity(tool) != nullptr, "工具应保留");
+
+	sceneEditor.Undo();
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntityIds() == original, "两步撤销应恢复原场景");
+	CheckCounts(scene, renderer, 2, "撤销求差后");
+
+	REQUIRE_MESSAGE(sceneEditor.CutEntities({ target }, { tool }, false), "不保留工具的求差应成功");
+	CheckCounts(scene, renderer, 1, "不保留工具的求差后");
+	CHECK_MESSAGE(scene.GetEntity(target) == nullptr, "目标应被替换");
+	CHECK_MESSAGE(scene.GetEntity(tool) == nullptr, "工具应被移除");
+
+	sceneEditor.Undo();
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntityIds() == original, "两步撤销应恢复原场景");
+}
+
+TEST_CASE("Scene.CommonEntitiesKeepAllOneUndo")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId target = AddTestBox(sceneEditor, 0.0);
+	const Core::EntityId tool = AddTestBox(sceneEditor, 50.0);
+	REQUIRE(target != 0);
+	REQUIRE(tool != 0);
+	const std::vector<Core::EntityId> original{ target, tool };
+
+	REQUIRE_MESSAGE(sceneEditor.CommonEntities({ target }, { tool }, true, true), "保留双方的求交应成功");
+	CheckCounts(scene, renderer, 3, "保留双方的求交后");
+	CHECK(scene.GetEntity(target) != nullptr);
+	CHECK(scene.GetEntity(tool) != nullptr);
+
+	const std::vector<Core::EntityId> afterCommon = scene.GetEntityIds();
+	REQUIRE(afterCommon.size() == 3);
+
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntityIds() == original, "保留双方时一步撤销应只移除结果");
+	CheckCounts(scene, renderer, 2, "撤销求交后");
+
+	sceneEditor.Redo();
+	CHECK(scene.GetEntityIds() == afterCommon);
+}
+
+TEST_CASE("Scene.BooleanEmptyOrInvalidNoChange")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId first = AddTestBox(sceneEditor, 0.0);
+	const Core::EntityId second = AddTestBox(sceneEditor, 500.0);
+	REQUIRE(first != 0);
+	REQUIRE(second != 0);
+
+	CHECK_MESSAGE(!sceneEditor.CommonEntities({ first }, { second }, false, false), "不相交求交应失败");
+	CHECK_MESSAGE(!sceneEditor.FuseEntities({ first }), "单目标求并应失败");
+	CHECK_MESSAGE(!sceneEditor.CutEntities({ first }, {}, false), "无工具求差应失败");
+	CHECK_MESSAGE(!sceneEditor.CommonEntities({ first }, { first }, true, true), "同一实体同时作目标与工具应失败");
+
+	CHECK(scene.GetEntity(first) != nullptr);
+	CHECK(scene.GetEntity(second) != nullptr);
+	CheckCounts(scene, renderer, 2, "空结果或非法请求后");
+
+	sceneEditor.Undo();
+	sceneEditor.Undo();
+	CHECK_MESSAGE(scene.GetEntityCount() == 0, "失败请求不应入撤销栈");
+}
+
+TEST_CASE("Scene.BooleanMultipleGroups")
+{
+	Render::Renderer renderer;
+	Core::AppSignals appSignals;
+	Core::Scene scene(renderer, appSignals);
+	Core::SceneEditor sceneEditor(scene, appSignals);
+
+	const Core::EntityId first = AddTestBox(sceneEditor, 0.0);
+	const Core::EntityId second = AddTestBox(sceneEditor, 30.0);
+	const Core::EntityId third = AddTestBox(sceneEditor, 60.0);
+	REQUIRE(first != 0);
+	REQUIRE(second != 0);
+	REQUIRE(third != 0);
+
+	REQUIRE_MESSAGE(sceneEditor.FuseEntities({ first, second, third }), "三目标求并应成功");
+	CheckCounts(scene, renderer, 1, "三目标求并后");
+
+	sceneEditor.Undo();
+	sceneEditor.Undo();
+	CHECK(scene.GetEntityIds() == std::vector<Core::EntityId>{ first, second, third });
+
+	REQUIRE_MESSAGE(sceneEditor.CutEntities({ first }, { second, third }, false), "多工具求差应成功");
+	CheckCounts(scene, renderer, 1, "多工具求差后");
+
+	sceneEditor.Undo();
+	sceneEditor.Undo();
+	CHECK(scene.GetEntityIds() == std::vector<Core::EntityId>{ first, second, third });
+}

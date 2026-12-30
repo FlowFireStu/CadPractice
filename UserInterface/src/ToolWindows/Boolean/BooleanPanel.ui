@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>BooleanPanelUi</class>
+ <widget class="QWidget" name="BooleanPanelUi">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>360</width>
+    <height>186</height>
+   </rect>
+  </property>
+  <layout class="QVBoxLayout" name="mainLayout">
+   <item>
+    <widget class="QGroupBox" name="targetGroup">
+     <property name="title">
+      <string>目标</string>
+     </property>
+     <layout class="QHBoxLayout" name="targetLayout">
+      <item>
+       <widget class="QPushButton" name="btnSelectTarget">
+        <property name="text">
+         <string>选择目标</string>
+        </property>
+        <property name="checkable">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="chkKeepTarget">
+        <property name="text">
+         <string>保留目标</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="targetSpacer">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>40</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QLabel" name="labelTargetCount">
+        <property name="text">
+         <string>0 个</string>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="toolGroup">
+     <property name="title">
+      <string>工具</string>
+     </property>
+     <layout class="QHBoxLayout" name="toolLayout">
+      <item>
+       <widget class="QPushButton" name="btnSelectTool">
+        <property name="text">
+         <string>选择工具</string>
+        </property>
+        <property name="checkable">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="chkKeepTool">
+        <property name="text">
+         <string>保留工具</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="toolSpacer">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>40</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QLabel" name="labelToolCount">
+        <property name="text">
+         <string>0 个</string>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QPushButton" name="btnApply">
+     <property name="text">
+      <string>应用</string>
+     </property>
+     <property name="default">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

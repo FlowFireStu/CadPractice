@@ -55,8 +55,9 @@ Esc 的语义是"取消当前操作"，由窗口层两级分派（`MainWindow::I
 | `src/MainWindow/` | `MainWindow.cpp` / `.ui` |
 | `src/PrimitiveDialogs/` | 仍保留的模态参数对话框：`ParameterDialog` 基类与 `BoxDialog` 等五个图元创建对话框 |
 | `src/Helpers/` | 可复用辅助：参数输入字段搭建 `ParameterFields`（含 `PointField` / `SizeField`），以及把业务信号转成 Qt 信号的 `SignalBridge` |
-| `src/ToolWindows/` | 通用浮动窗口容器 `ToolWindow` |
-| `src/ToolWindows/Transform/` | 变换窗口内容：`TransformPanel` 基类与各自独立的 `TranslatePanel` / `RotatePanel` / `MirrorPanel` 派生类文件 |
+| `src/ToolWindows/` | 通用浮动窗口容器 `ToolWindow` 与工具内容基类 `ToolPanel` |
+| `src/ToolWindows/Transform/` | 变换窗口内容：`TransformPanel` 与各自独立的 `TranslatePanel` / `RotatePanel` / `MirrorPanel` 派生类文件 |
+| `src/ToolWindows/Boolean/` | 布尔窗口内容：`BooleanPanel` 基类与 `UnionPanel` / `CutPanel` / `CommonPanel` |
 
 ### 参数对话框
 
@@ -78,15 +79,33 @@ Esc 的语义是"取消当前操作"，由窗口层两级分派（`MainWindow::I
 
 界面上没有"输入序号删除"这类入口，`Scene` 与 `UserInterface` 都不需要把标识暴露给用户。
 
-### 通用工具窗口与变换内容
+### 通用工具窗口与选中集合
 
-`ToolWindow` 是非模态 `QDialog` 外壳，只负责标题、内容区和 `WA_DeleteOnClose`，不认识 `Core`。工具内容是一个独立 `QWidget`，通过 `SetContent` 嵌入；以后布尔运算等内容直接新增内容类即可。`MainWindow::Impl` 用 `QPointer<ToolWindow>` 跟踪唯一的工具窗口：打开新的之前先关闭旧的，关闭即销毁；窗口关闭（包括被替换）时把选择模式重置为 `None`，选中项保留。三项变换菜单始终可用，窗口打开时按当前整实体选中项刷新已选数量。
+`ToolWindow` 是非模态 `QDialog` 外壳，只负责标题、内容区和 `WA_DeleteOnClose`，不认识 `Core`。工具内容是一个独立 `QWidget`，通过 `SetContent` 嵌入。`MainWindow::Impl` 用 `QPointer<ToolWindow>` 跟踪唯一的工具窗口：打开新的之前先关闭旧的，关闭即销毁。
 
-`TransformPanel` 是第一个内容基类，公共外壳由 `TransformPanel.ui` 描述（目标选择按钮、已选数量、应用按钮），基类持有 `Ui::TransformPanelUi ui` 并暴露 `applied()` 信号；`TranslatePanel` / `RotatePanel` / `MirrorPanel` 分别只持有自己的参数字段并实现 `ApplyTransform`，参数分组仍用代码搭建后插入基类布局。`TransformPanel` 自己接收 `SignalBridge` 并连接 `selectionChanged` / `selectionModeChanged` 刷新数量与选择模式按钮，主窗口不再保存内容指针或代它刷新；打开窗口与窗口 `finished` 时的退出选择模式都集中在 `MainWindow::Impl::OpenTransformWindow`：
+`ToolPanel` 是所有工具内容的公共基类，只提供 `applied()` 信号；`TransformPanel` 与 `BooleanPanel` 都直接继承 `ToolPanel`，各自维护自己的选中集合。`MainWindow::Impl::OpenToolWindow` 统一管理工具窗口：打开前与窗口 `finished` 时都把选择模式设为 `None`，选中项保留。
 
-- 目标数量直接取 `SceneEditor::GetSelectedEntitySummaries()`，由 `selectionChanged` 信号刷新；任何方式选中的整实体都会计数，仅子形状选中的不计入。窗口里只有“选择目标”按钮和“已选 N 个”数量，同处“目标”分组的一行，按钮靠左、数量靠右。
-- "选择目标"按钮与主菜单的点线面体选择同构：它切换的是 `SelectionMode::Shape`（对应 `SM_Shape`，只拾取整个顶层形状）；按钮勾选状态由 `selectionModeChanged` 同步。再点一次或按 Esc 即退出该模式。
-- 平移、旋转、镜像仍从界面输入数值参数；旋转角度在界面内换算成弧度后交给 Core，**度只存在于界面输入**。应用时读取当前整实体选中项与当前输入值，调 `TranslateEntities / RotateEntities / MirrorEntities`；一条命令、一步撤销。提交应用后窗口直接关闭并退出选择模式；替换按既有语义清空选中，不支持在窗口内连续应用。
+两个面板共用的收集规则（各自实现）：
+
+- 打开时把当前整实体选中项放入目标集合，仅子形状选中的实体不计入。
+- 布尔窗口的目标/工具按钮放入 `QButtonGroup`（非独占），`SelectionMode` 通过按钮属性绑定，由统一槽处理互斥与取消；勾选时进入对应模式，再次点击取消，外部退出模式时取消按钮勾选，切换目标/工具时不会把已收集的集合挪走。
+- 每次 `selectionChanged` 比较当前与上次整实体选中集合：消失的 id 从目标/工具集合移除；新增的 id 仅在对应按钮勾选时加入该集合，两个都未勾选则忽略。
+- 已归入目标的实体不能直接改成工具，需先取消选中再重选；删除、撤销、清空选择都通过差量同步。
+- 数量标签与应用按钮由各自面板刷新。
+
+`TransformPanel` 的公共外壳由 `TransformPanel.ui` 描述（目标选择按钮、已选数量、应用按钮）；`TranslatePanel` / `RotatePanel` / `MirrorPanel` 只持有自己的参数字段并实现 `ApplyTransform`。变换窗口使用自己收集的目标集合：打开时当前选中项进入目标，按钮激活期间新选中的整实体才追加，数量显示与应用都以该集合为准。平移、旋转、镜像仍从界面输入数值参数；旋转角度在界面内换算成弧度后交给 Core，**度只存在于界面输入**。应用后窗口关闭并退出选择模式；替换按既有语义清空选中，不支持在窗口内连续应用。
+
+### 布尔窗口
+
+菜单为「编辑 → 布尔 → 并 / 差 / 交」，三个操作各打开一个独立的非模态窗口：
+
+| 面板 | 目标行 | 工具行 | 保留选项 | 应用条件 |
+|---|---|---|---|---|
+| `UnionPanel` | 选择目标 + 数量 | 无 | 无 | 目标 ≥2 |
+| `CutPanel` | 选择目标 + 数量 | 选择工具 + 数量 | 工具行「保留工具」 | 两组各 ≥1 |
+| `CommonPanel` | 选择目标 + 数量 | 选择工具 + 数量 | 目标行「保留目标」、工具行「保留工具」 | 两组各 ≥1 |
+
+保留复选框默认不勾选。`BooleanPanel` 的公共布局由 `BooleanPanel.ui` 描述（目标行、工具行、保留复选框、应用按钮）；三个派生面板只配置显示哪些行与保留选项，并实现应用条件与运算调用。应用成功后窗口关闭并退出选择模式，结果未产生或输入非法时弹窗提示并保持窗口打开。并操作没有保留选项，输入目标总被结果替换。
 
 ### 传递渲染器的原因
 

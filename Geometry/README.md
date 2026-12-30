@@ -84,6 +84,12 @@
 
 `Transform.h` 提供 `Translate(shape, delta)`、`Rotate(shape, axisPoint, axisDirection, angleRadians)` 与 `Mirror(shape, plane)`。平移按世界坐标增量移动；旋转绕任意过轴心点的轴进行，轴方向由 `Direction` 归一化，角度单位为弧度、正向按右手定则；镜像关于 `Plane` 表示的平面进行，法向由 `Direction` 归一化、零向量无效。平移与旋转是直接等距变换，`BRepBuilderAPI_Transform` 以 `theCopyGeom = false` 调用：结果是原形状设置了新 Location，底层几何数据共享，不深拷贝；镜像不是直接等距变换，引擎自动复制几何。三者都不修改原形状，可用于撤销。空形状、零位移/零角度、无效轴或无效平面原样返回；参数有效但引擎变换失败（`builder.IsDone()` 为 false）时返回空形状，调用方以 `IsEmpty()` 识别，不当作成功结果。
 
+### 布尔运算与形状展开
+
+`Boolean.h` 提供 `Fuse(objects)`、`Cut(objects, tools)` 与 `Common(objects, tools)`，对应 OCCT 的 Objects / Tools 两组（每组可含任意多个形状）；结果返回 `Shape` 列表，不引入 `Compound`。运算调用 `SetArguments` / `SetTools` / `SetNonDestructive(true)` 后 `Build()`，`HasErrors()` 为真或结果为空时返回空列表；FUSE 的两组都必须非空，单目标求并直接返回展开后的输入形状。
+
+`Geometry/src/ShapeDecomposition.h` 是内部头文件，提供 `DecomposeShapes`：点、边、面、体保留，复合体、壳、线框继续递归，底层子形状去重；文件读取与布尔共用同一规则，不对外暴露。
+
 ## 加新图元
 
 在 `PrimitiveFactory.h` / `.cpp` 里加一对声明与实现（自由函数，无状态，不需要类），内部调用引擎的构造接口。现有的五个函数就是范例。
@@ -93,7 +99,7 @@
 
 若新图元所需的引擎模块不在当前链接范围内，需要在构建脚本里补上该模块**及其依赖闭包**——引擎的组件式查找不会自动拉入被依赖的组件。
 
-当前链接了两个工具包：`TKPrim`（基本体构造 `BRepPrimAPI_*`）与 `TKTopAlgo`（拓扑构造器 `BRepBuilderAPI_MakeEdge/MakeFace/MakePolygon`）。
+当前链接的几何工具包：`TKPrim`（基本体构造 `BRepPrimAPI_*`）、`TKTopAlgo`（拓扑构造器 `BRepBuilderAPI_MakeEdge/MakeFace/MakePolygon`）与 `TKBO`（布尔运算 `BRepAlgoAPI_Fuse/Cut/Common`）；另有 DataExchange 的读取器库。
 
 ## 从文件读入
 
@@ -118,5 +124,5 @@
 | 边界 | 说明 |
 |---|---|
 | 没有独立的"面"类型 | `MakeRectangle` 只产矩形，任意轮廓的面要等草图，见 `docs/dev/规划.md` §2.9 |
-| 没有布尔、倒角；变换已含平移、旋转与镜像 | 见 `docs/dev/规划.md` §2.8 及之后 |
+| 没有倒角；变换已含平移、旋转与镜像，布尔已含并、差、交 | 见 `docs/dev/规划.md` §2.8 及之后 |
 | 不做参数校验，只做退化判定 | 工厂只拦零尺寸、负尺寸、重合端点，不判断"这个尺寸是否合理"；数值策略属于业务层 |

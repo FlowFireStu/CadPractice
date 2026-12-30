@@ -3,12 +3,14 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <utility>
 
 #include "Core/AppSignals.h"
 #include "Command/Commands.h"
 #include "Scene.h"
 #include "Entity.h"
+#include "Geometry/Boolean.h"
 #include "Geometry/Direction.h"
 #include "Geometry/Plane.h"
 #include "Geometry/Placement.h"
@@ -88,6 +90,28 @@ public:
 	 */
 	void ReplaceEntities(const std::vector<EntityId>& ids, const Transformer& transformer);
 
+	/** @brief 布尔运算的输入：去重、存在且形状非空的实体标识与形状 */
+	struct EntityShapes
+	{
+		std::vector<EntityId> ids;
+		std::vector<Geometry::Shape> shapes;
+	};
+
+	/**
+	 * @brief 收集布尔运算的输入实体
+	 * @param ids 实体标识，去重后按升序处理；不存在或形状为空的跳过
+	 * @return 有效标识与对应形状，同序
+	 */
+	EntityShapes CollectEntities(const std::vector<EntityId>& ids);
+
+	/**
+	 * @brief 把布尔结果加入场景并按需移除输入
+	 * @param removeIds 要移除的实体标识，空表示不保留阶段没有删除
+	 * @param results 结果形状，为空时不做任何变更
+	 * @return 结果是否已加入场景
+	 */
+	bool ApplyBooleanResult(const std::vector<EntityId>& removeIds, const std::vector<Geometry::Shape>& results);
+
 	SceneEditor& editor;
 	Scene& scene;
 };
@@ -104,6 +128,46 @@ EntityId SceneEditor::Impl::AddShape(const Geometry::Shape& shape)
 
 	const std::vector<EntityId> ids = scene.GetEntityIds();
 	return ids.empty() ? 0 : ids.back();
+}
+
+SceneEditor::Impl::EntityShapes SceneEditor::Impl::CollectEntities(const std::vector<EntityId>& ids)
+{
+	EntityShapes result;
+	const std::set<EntityId> unique(ids.begin(), ids.end());
+
+	for (const EntityId id : unique)
+	{
+		const Entity* entity = scene.GetEntity(id);
+		if (entity == nullptr)
+			continue;
+
+		const Geometry::Shape& shape = entity->GetShape();
+		if (shape.IsEmpty())
+			continue;
+
+		result.ids.push_back(id);
+		result.shapes.push_back(shape);
+	}
+
+	return result;
+}
+
+bool SceneEditor::Impl::ApplyBooleanResult(const std::vector<EntityId>& removeIds, const std::vector<Geometry::Shape>& results)
+{
+	if (results.empty())
+		return false;
+
+	// 先加入结果，失败时不动输入；再按保留选项移除输入。
+	// 两条命令各占一步撤销，命令合并落地后再收敛为一步。
+	if (!editor.Apply(std::make_unique<AddShapesCommand>(scene, results)))
+		return false;
+
+	if (!removeIds.empty())
+	{
+		editor.Apply(std::make_unique<RemoveEntitiesCommand>(scene, removeIds));
+	}
+
+	return true;
 }
 
 void SceneEditor::Impl::ReplaceEntities(const std::vector<EntityId>& ids, const Transformer& transformer)
@@ -182,6 +246,74 @@ ImportStatus SceneEditor::ImportShapes(const std::string& path)
 	return ImportStatus::Success;
 }
 
+bool SceneEditor::FuseEntities(const std::vector<EntityId>& targetIds)
+{
+	const Impl::EntityShapes targets = m_impl->CollectEntities(targetIds);
+	if (targets.ids.size() < 2)
+		return false;
+
+	const std::vector<Geometry::Shape> results = Geometry::Fuse(targets.shapes);
+	return m_impl->ApplyBooleanResult(targets.ids, results);
+}
+
+bool SceneEditor::CutEntities(const std::vector<EntityId>& targetIds, const std::vector<EntityId>& toolIds, bool keepTools)
+{
+	const Impl::EntityShapes targets = m_impl->CollectEntities(targetIds);
+	const Impl::EntityShapes tools = m_impl->CollectEntities(toolIds);
+
+	if (targets.ids.empty() || tools.ids.empty())
+		return false;
+
+	const std::set<EntityId> toolSet(tools.ids.begin(), tools.ids.end());
+	for (const EntityId id : targets.ids)
+	{
+		if (toolSet.count(id) > 0)
+			return false;
+	}
+
+	const std::vector<Geometry::Shape> results = Geometry::Cut(targets.shapes, tools.shapes);
+	if (results.empty())
+		return false;
+
+	std::vector<EntityId> removeIds = targets.ids;
+	if (!keepTools)
+	{
+		removeIds.insert(removeIds.end(), tools.ids.begin(), tools.ids.end());
+	}
+
+	return m_impl->ApplyBooleanResult(removeIds, results);
+}
+
+bool SceneEditor::CommonEntities(const std::vector<EntityId>& targetIds, const std::vector<EntityId>& toolIds, bool keepTargets, bool keepTools)
+{
+	const Impl::EntityShapes targets = m_impl->CollectEntities(targetIds);
+	const Impl::EntityShapes tools = m_impl->CollectEntities(toolIds);
+
+	if (targets.ids.empty() || tools.ids.empty())
+		return false;
+
+	const std::set<EntityId> toolSet(tools.ids.begin(), tools.ids.end());
+	for (const EntityId id : targets.ids)
+	{
+		if (toolSet.count(id) > 0)
+			return false;
+	}
+
+	const std::vector<Geometry::Shape> results = Geometry::Common(targets.shapes, tools.shapes);
+	if (results.empty())
+		return false;
+
+	std::vector<EntityId> removeIds;
+
+	if (!keepTargets)
+		removeIds.insert(removeIds.end(), targets.ids.begin(), targets.ids.end());
+
+	if (!keepTools)
+		removeIds.insert(removeIds.end(), tools.ids.begin(), tools.ids.end());
+
+	return m_impl->ApplyBooleanResult(removeIds, results);
+}
+
 void SceneEditor::RemoveSelected()
 {
 	// 只删以整个实体为目标的选中项；仅选中了子形状（如某个面、某条边）的实体跳过，
@@ -204,11 +336,6 @@ void SceneEditor::RemoveAll()
 	Apply(std::make_unique<RemoveEntitiesCommand>(m_impl->scene, ids));
 }
 
-void SceneEditor::TranslateSelected(const Vector3D& delta)
-{
-	TranslateEntities(m_impl->scene.GetSelectedEntityIds(), delta);
-}
-
 void SceneEditor::TranslateEntities(const std::vector<EntityId>& ids, const Vector3D& delta)
 {
 	const Geometry::Vector offset(delta.x, delta.y, delta.z);
@@ -220,11 +347,6 @@ void SceneEditor::TranslateEntities(const std::vector<EntityId>& ids, const Vect
 		return Geometry::Translate(shape, offset);
 	};
 	m_impl->ReplaceEntities(ids, transformer);
-}
-
-void SceneEditor::RotateSelected(const Rotation3D& rotation)
-{
-	RotateEntities(m_impl->scene.GetSelectedEntityIds(), rotation);
 }
 
 void SceneEditor::RotateEntities(const std::vector<EntityId>& ids, const Rotation3D& rotation)
@@ -240,11 +362,6 @@ void SceneEditor::RotateEntities(const std::vector<EntityId>& ids, const Rotatio
 		return Geometry::Rotate(shape, axisPoint, axisDirection, angle);
 	};
 	m_impl->ReplaceEntities(ids, transformer);
-}
-
-void SceneEditor::MirrorSelected(const Plane3D& plane)
-{
-	MirrorEntities(m_impl->scene.GetSelectedEntityIds(), plane);
 }
 
 void SceneEditor::MirrorEntities(const std::vector<EntityId>& ids, const Plane3D& plane)

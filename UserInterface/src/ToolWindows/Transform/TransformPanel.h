@@ -4,11 +4,11 @@
  *********************************************************************/
 #pragma once
 
+#include <set>
 #include <vector>
 
-#include <QWidget>
-
 #include "Core/EntityId.h"
+#include "ToolWindows/ToolPanel.h"
 #include "UserInterface/UserInterfaceModule.h"
 #include "ui_TransformPanel.h"
 
@@ -26,10 +26,9 @@ class SignalBridge;
 /**
  * @brief 变换工具内容基类
  *
- * 负责各变换共用的部分：目标选择按钮、已选数量、应用按钮与提交信号；
- * 自己订阅业务信号刷新目标数量与选择模式，具体参数控件与应用逻辑由派生类实现。
+ * 提供目标集合收集、参数区与应用按钮；具体参数控件与变换逻辑由派生类实现。
  */
-class TransformPanel : public QWidget
+class TransformPanel : public ToolPanel
 {
 	Q_OBJECT
 
@@ -42,10 +41,6 @@ public:
 	 */
 	explicit TransformPanel(Core::SceneEditor& editor, SignalBridge& signal, QWidget* parent = nullptr);
 	~TransformPanel() override = default;
-
-signals:
-	/** @brief 已提交一次应用请求；工具窗口据此关闭 */
-	void applied();
 
 protected:
 	/** @brief 把参数分组插到目标区与应用按钮之间 */
@@ -64,8 +59,11 @@ private:
 	void OnBtnApplyClicked();
 	void OnSelectionChanged();
 	void OnSelectionModeChanged();
+	void UpdateUi();
 
 	Ui::TransformPanelUi ui;
+	std::set<Core::EntityId> m_targetIds;
+	std::set<Core::EntityId> m_lastSelected;
 };
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END

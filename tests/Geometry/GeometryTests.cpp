@@ -1,11 +1,15 @@
 #include <cmath>
 #include <utility>
+#include <vector>
 
 #include <doctest/doctest.h>
 
 #include <BRepBndLib.hxx>
+#include <BRepGProp.hxx>
 #include <Bnd_Box.hxx>
+#include <GProp_GProps.hxx>
 
+#include "Geometry/Boolean.h"
 #include "Geometry/Direction.h"
 #include "Geometry/Placement.h"
 #include "Geometry/Plane.h"
@@ -47,6 +51,29 @@ namespace
 		CHECK_MESSAGE(std::abs(x2 - xmax) < 1e-6, "包围盒 xmax 应为 " << xmax << "，实为 " << x2);
 		CHECK_MESSAGE(std::abs(y2 - ymax) < 1e-6, "包围盒 ymax 应为 " << ymax << "，实为 " << y2);
 		CHECK_MESSAGE(std::abs(z2 - zmax) < 1e-6, "包围盒 zmax 应为 " << zmax << "，实为 " << z2);
+	}
+
+	Geometry::Shape MakeBoxAt(double x, double y, double z, double sizeX, double sizeY, double sizeZ)
+	{
+		const Geometry::Point origin{ x, y, z };
+		const Geometry::Direction normal(0.0, 0.0, 1.0);
+		const Geometry::Direction referenceAxis(1.0, 0.0, 0.0);
+
+		return Geometry::MakeBox(Geometry::Placement(origin, normal, referenceAxis), sizeX, sizeY, sizeZ);
+	}
+
+	double TotalVolume(const std::vector<Geometry::Shape>& shapes)
+	{
+		double total = 0.0;
+
+		for (const Geometry::Shape& shape : shapes)
+		{
+			GProp_GProps properties;
+			BRepGProp::VolumeProperties(Geometry::ShapeAccess::GetOcctShape(shape), properties);
+			total += properties.Mass();
+		}
+
+		return total;
 	}
 }
 
@@ -235,4 +262,75 @@ TEST_CASE("Geometry.PlaneStoresOriginAndNormal")
 	CHECK(plane.Normal().X() == 1.0);
 	CHECK(plane.Normal().Y() == 0.0);
 	CHECK(plane.Normal().Z() == 0.0);
+}
+
+TEST_CASE("Geometry.BooleanFuseCutCommon")
+{
+	const Geometry::Shape first = MakeBoxAt(0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+	const Geometry::Shape second = MakeBoxAt(5.0, 5.0, 5.0, 10.0, 10.0, 10.0);
+	REQUIRE_MESSAGE(!first.IsEmpty(), "第一个长方体应有效");
+	REQUIRE_MESSAGE(!second.IsEmpty(), "第二个长方体应有效");
+
+	const std::vector<Geometry::Shape> fused = Geometry::Fuse({ first, second });
+	REQUIRE_MESSAGE(!fused.empty(), "重叠长方体求并应产生结果");
+	CHECK_MESSAGE(fused.size() == 1, "重叠长方体求并应得到一个实体");
+	CHECK_MESSAGE(fused.front().GetType() == Geometry::ShapeType::Solid, "求并结果应为实体");
+	CHECK_MESSAGE(std::abs(TotalVolume(fused) - 1875.0) < 1e-6, "求并体积应为 1875");
+
+	const std::vector<Geometry::Shape> cut = Geometry::Cut({ first }, { second });
+	REQUIRE_MESSAGE(!cut.empty(), "求差应产生结果");
+	CHECK_MESSAGE(cut.size() == 1, "求差应得到一个实体");
+	CHECK_MESSAGE(cut.front().GetType() == Geometry::ShapeType::Solid, "求差结果应为实体");
+	CHECK_MESSAGE(std::abs(TotalVolume(cut) - 875.0) < 1e-6, "求差体积应为 875");
+
+	const std::vector<Geometry::Shape> common = Geometry::Common({ first }, { second });
+	REQUIRE_MESSAGE(!common.empty(), "求交应产生结果");
+	CHECK_MESSAGE(common.size() == 1, "求交应得到一个实体");
+	CHECK_MESSAGE(common.front().GetType() == Geometry::ShapeType::Solid, "求交结果应为实体");
+	CHECK_MESSAGE(std::abs(TotalVolume(common) - 125.0) < 1e-6, "求交体积应为 125");
+
+	// 运算不修改输入形状
+	CHECK_MESSAGE(std::abs(TotalVolume({ first }) - 1000.0) < 1e-6, "原形状不应被修改");
+	CHECK_MESSAGE(std::abs(TotalVolume({ second }) - 1000.0) < 1e-6, "工具形状不应被修改");
+}
+
+TEST_CASE("Geometry.BooleanDisjointAndEmpty")
+{
+	const Geometry::Shape first = MakeBoxAt(0.0, 0.0, 0.0, 5.0, 5.0, 5.0);
+	const Geometry::Shape second = MakeBoxAt(10.0, 0.0, 0.0, 5.0, 5.0, 5.0);
+	const Geometry::Shape empty = Geometry::MakeBox(UnitPlacement(), 0.0, 5.0, 5.0);
+
+	CHECK_MESSAGE(Geometry::Common({ first }, { second }).empty(), "不相交求交应为空列表");
+	CHECK_MESSAGE(Geometry::Fuse({}).empty(), "空输入求并应为空列表");
+	CHECK_MESSAGE(Geometry::Cut({ first }, {}).empty(), "无工具的求差应为空列表");
+	CHECK_MESSAGE(Geometry::Common({}, { second }).empty(), "空对象的求交应为空列表");
+
+	const std::vector<Geometry::Shape> disjointFused = Geometry::Fuse({ first, second });
+	REQUIRE_MESSAGE(disjointFused.size() == 2, "不相交求并应得到两个实体");
+	CHECK_MESSAGE(disjointFused[0].GetType() == Geometry::ShapeType::Solid, "求并结果应为实体");
+	CHECK_MESSAGE(disjointFused[1].GetType() == Geometry::ShapeType::Solid, "求并结果应为实体");
+	CHECK_MESSAGE(std::abs(TotalVolume(disjointFused) - 250.0) < 1e-6, "不相交求并体积应为 250");
+
+	const std::vector<Geometry::Shape> skippedEmpty = Geometry::Fuse({ empty, first });
+	REQUIRE_MESSAGE(skippedEmpty.size() == 1, "空形状应被跳过");
+	CHECK_MESSAGE(std::abs(TotalVolume(skippedEmpty) - 125.0) < 1e-6, "跳过空形状后体积应为 125");
+}
+
+TEST_CASE("Geometry.BooleanGroups")
+{
+	const Geometry::Shape first = MakeBoxAt(0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+	const Geometry::Shape second = MakeBoxAt(5.0, 5.0, 5.0, 10.0, 10.0, 10.0);
+	const Geometry::Shape tool = MakeBoxAt(10.0, 10.0, 10.0, 5.0, 5.0, 5.0);
+
+	// tool 完全在 second 内、与 first 只有边界接触：按组求交应得到 tool
+	const std::vector<Geometry::Shape> common = Geometry::Common({ first, second }, { tool });
+	REQUIRE_MESSAGE(!common.empty(), "多目标求交应产生结果");
+	CHECK_MESSAGE(std::abs(TotalVolume(common) - 125.0) < 1e-6, "按组求交体积应为 125");
+
+	// 两个工具从 first 的两角各切去 5^3
+	const Geometry::Shape toolA = MakeBoxAt(0.0, 0.0, 0.0, 5.0, 5.0, 5.0);
+	const Geometry::Shape toolB = MakeBoxAt(5.0, 5.0, 5.0, 5.0, 5.0, 5.0);
+	const std::vector<Geometry::Shape> cut = Geometry::Cut({ first }, { toolA, toolB });
+	REQUIRE_MESSAGE(!cut.empty(), "多工具求差应产生结果");
+	CHECK_MESSAGE(std::abs(TotalVolume(cut) - 750.0) < 1e-6, "多工具求差体积应为 750");
 }

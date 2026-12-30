@@ -201,7 +201,7 @@ EntityId SceneEditor::AddCylinder(const Point3D& anchor, double radius, double h
 
 **空形状不入场景**：`AddShape` 里先判 `IsEmpty()`，退化输入不会变成实体，也不产生撤销步。
 
-**平移、旋转与镜像**：`TranslateSelected` / `RotateSelected` / `MirrorSelected` 只作用于以整个实体为目标选中的实体，按世界坐标增量调用 `Geometry::Translate`，按 `Rotation3D`（轴心、轴方向、弧度角）调用 `Geometry::Rotate`，或把 `Plane3D`（平面上一点、法向）转成 `Geometry::Plane` 后调用 `Geometry::Mirror`；新 `Entity` 继承原可见性后交给 `ReplaceEntitiesCommand`。零位移/零角度、无效轴/无效平面、无选中项不产生命令，替换会清空选中/悬停（撤销/重做同样如此）。单个实体变换失败（几何层返回空形状）时跳过该实体、原实体保留；全部失败则不入撤销栈。平移、旋转与镜像共用同一段批量替换循环。
+**平移、旋转与镜像**：界面把收集到的目标标识交给 `TranslateEntities` / `RotateEntities` / `MirrorEntities`，Core 不再读取当前选中。按世界坐标增量调用 `Geometry::Translate`，按 `Rotation3D`（轴心、轴方向、弧度角）调用 `Geometry::Rotate`，或把 `Plane3D`（平面上一点、法向）转成 `Geometry::Plane` 后调用 `Geometry::Mirror`；新 `Entity` 继承原可见性后交给 `ReplaceEntitiesCommand`。零位移/零角度、无效轴/无效平面、空列表不产生命令，替换会清空选中/悬停（撤销/重做同样如此）。单个实体变换失败（几何层返回空形状）时跳过该实体、原实体保留；全部失败则不入撤销栈。三者共用同一段批量替换循环。
 
 ### 朝向是业务决策，在编辑器里给出
 
@@ -231,6 +231,12 @@ Geometry::Placement PlacementAt(const Point3D& anchor)
 
 **`ImportStatus` 在本模块定义**，不转发 `Geometry::ReadStatus`：几何模块的头文件是 `Core` 的私有依赖，转发会让窗口层的公共头被迫依赖几何模块。
 
+### 布尔运算
+
+`FuseEntities(targetIds)`、`CutEntities(targetIds, toolIds, keepTools)` 与 `CommonEntities(targetIds, toolIds, keepTargets, keepTools)` 是三个业务入口，不引入操作枚举。目标/工具标识去重并忽略不存在的；并至少两个目标，差与交两组各至少一个且同一标识不得同时出现在两组。取形状、调用 `Geometry` 对应函数，结果为空时不做任何变更。
+
+结果先经 `AddShapesCommand` 加入；成功且需要移除输入时再经 `RemoveEntitiesCommand` 移除。**本轮不做命令合并**，所以不保留输入时撤销/重做需要两步（先恢复输入、再移除结果）；保留全部输入时一步撤销。并操作没有保留选项，目标总被替换；差只按 `keepTools` 决定工具去留；交同时按 `keepTargets` / `keepTools` 决定。
+
 ### 公共头里为什么出现 `Geometry::Shape`
 
 `Commands.h` 与 `SceneEditor.h` 里出现 `Geometry::Shape`。`Shape`、`Point`、`Direction`、`Placement` 都是本项目自定义的契约类型，不是引擎类型；引擎类型只出现在 `detail/OcctShapeAccess.h` 与 Geometry 的实现文件里。这两个头对 `Shape` 只做前置声明，分层由编译器强制。
@@ -245,6 +251,7 @@ Geometry::Placement PlacementAt(const Point3D& anchor)
 | 撤销后渲染句柄会变 | 撤销恢复的实体重新挂载会得到新句柄；已确认不需要稳定，见 `docs/dev/规划.md` §2.3 |
 | 渲染器可被多场景共享，但当前只用了一个 | 代码已按共享正确实现，见上文 |
 | 无事务分组、无合并 | 见 `docs/dev/规划.md` §2.11 |
+| 布尔不保留输入时撤销需两步 | 本轮不做命令合并，先加结果再删输入；见 `docs/dev/决策记录.md` §二十七 |
 | 删除靠点击选择 | 界面走「删除选中的几何体」，即 `RemoveEntitiesCommand`；删除单个实体传只含一个标识的列表即可，不为它单开命令类，见 `docs/dev/规划.md` §2.4 |
 | 状态栏显示拓扑类型，不是图元种类 | `Entity` 只持有 `Shape`、没记录图元身份，选中长方体显示「实体」而非「长方体」，见 `docs/dev/决策记录.md` §12.3 |
 | `SceneEditor` 是唯一的业务层 | 第二个业务层（草图、文档）落地时，`Editor` 基类直接复用，无需改历史机制 |

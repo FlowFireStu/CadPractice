@@ -13,8 +13,19 @@ add_library(UserInterface SHARED
 	src/Helpers/ParameterFields.h
 	src/Helpers/SignalBridge.cpp
 	src/Helpers/SignalBridge.h
+	src/ToolWindows/ToolPanel.cpp
+	src/ToolWindows/ToolPanel.h
 	src/ToolWindows/ToolWindow.cpp
 	src/ToolWindows/ToolWindow.h
+	src/ToolWindows/Boolean/BooleanPanel.cpp
+	src/ToolWindows/Boolean/BooleanPanel.h
+	src/ToolWindows/Boolean/BooleanPanel.ui
+	src/ToolWindows/Boolean/CommonPanel.cpp
+	src/ToolWindows/Boolean/CommonPanel.h
+	src/ToolWindows/Boolean/CutPanel.cpp
+	src/ToolWindows/Boolean/CutPanel.h
+	src/ToolWindows/Boolean/UnionPanel.cpp
+	src/ToolWindows/Boolean/UnionPanel.h
 	src/ToolWindows/Transform/TransformPanel.cpp
 	src/ToolWindows/Transform/TransformPanel.h
 	src/ToolWindows/Transform/TransformPanel.ui
@@ -24,7 +35,7 @@ add_library(UserInterface SHARED
 	src/ToolWindows/Transform/RotatePanel.h
 	src/ToolWindows/Transform/MirrorPanel.cpp
 	src/ToolWindows/Transform/MirrorPanel.h
-)
+ )
 
 target_include_directories(UserInterface PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(UserInterface PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

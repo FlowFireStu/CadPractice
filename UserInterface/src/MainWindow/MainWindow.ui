@@ -51,6 +51,14 @@
     <property name="title">
      <string>编辑</string>
     </property>
+    <widget class="QMenu" name="menuBoolean">
+     <property name="title">
+      <string>布尔</string>
+     </property>
+     <addaction name="actionBooleanFuse"/>
+     <addaction name="actionBooleanCut"/>
+     <addaction name="actionBooleanCommon"/>
+    </widget>
     <addaction name="actionUndo"/>
     <addaction name="actionRedo"/>
     <addaction name="separator"/>
@@ -58,6 +66,7 @@
     <addaction name="actionTranslateSelected"/>
     <addaction name="actionRotateSelected"/>
     <addaction name="actionMirrorSelected"/>
+    <addaction name="menuBoolean"/>
    </widget>
    <widget class="QMenu" name="menuSelect">
     <property name="title">
@@ -177,10 +186,25 @@
   </action>
   <action name="actionMirrorSelected">
    <property name="text">
-     <string>镜像</string>
+    <string>镜像</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+M</string>
+   </property>
+  </action>
+  <action name="actionBooleanFuse">
+   <property name="text">
+    <string>并</string>
+   </property>
+  </action>
+  <action name="actionBooleanCut">
+   <property name="text">
+    <string>差</string>
+   </property>
+  </action>
+  <action name="actionBooleanCommon">
+   <property name="text">
+    <string>交</string>
    </property>
   </action>
   <action name="actionSelectVertex">

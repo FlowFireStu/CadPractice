@@ -107,17 +107,49 @@ public:
 	 */
 	ImportStatus ImportShapes(const std::string& path);
 
+	/**
+	 * @brief 把一组目标实体求并，结果加入场景并替换目标实体
+	 *
+	 * 目标至少两个，不存在的标识忽略；结果为空时不做任何变更。
+	 * 输入目标全部移除。
+	 *
+	 * @param targetIds 目标实体标识
+	 * @return 结果是否已加入场景
+	 */
+	bool FuseEntities(const std::vector<EntityId>& targetIds);
+
+	/**
+	 * @brief 从目标实体中减去工具实体，结果加入场景
+	 *
+	 * 目标与工具各至少一个，同一标识不得同时出现在两组；结果为空时不做任何变更。
+	 * 目标实体总是移除；工具按 keepTools 决定是否保留。
+	 *
+	 * @param targetIds 目标实体标识
+	 * @param toolIds 工具实体标识
+	 * @param keepTools 是否保留工具实体
+	 * @return 结果是否已加入场景
+	 */
+	bool CutEntities(const std::vector<EntityId>& targetIds, const std::vector<EntityId>& toolIds, bool keepTools);
+
+	/**
+	 * @brief 求目标实体与工具实体的公共部分，结果加入场景
+	 *
+	 * 目标与工具各至少一个，同一标识不得同时出现在两组；结果为空时不做任何变更。
+	 * 目标与工具按 keepTargets / keepTools 决定是否保留。
+	 *
+	 * @param targetIds 目标实体标识
+	 * @param toolIds 工具实体标识
+	 * @param keepTargets 是否保留目标实体
+	 * @param keepTools 是否保留工具实体
+	 * @return 结果是否已加入场景
+	 */
+	bool CommonEntities(const std::vector<EntityId>& targetIds, const std::vector<EntityId>& toolIds, bool keepTargets, bool keepTools);
+
 	/** @brief 删除当前以整个实体为目标选中的实体；仅选中了子形状的实体跳过 */
 	void RemoveSelected();
 
 	/** @brief 删除全部实体 */
 	void RemoveAll();
-
-	/**
-	 * @brief 将选中的实体按世界坐标增量平移，只选中了子形状的实体不参与
-	 * @param delta 世界坐标位移
-	 */
-	void TranslateSelected(const Vector3D& delta);
 
 	/**
 	 * @brief 按标识将一批实体按世界坐标增量平移
@@ -127,23 +159,11 @@ public:
 	void TranslateEntities(const std::vector<EntityId>& ids, const Vector3D& delta);
 
 	/**
-	 * @brief 将选中的实体绕任意轴旋转，只选中了子形状的实体不参与
-	 * @param rotation 旋转参数，角度单位为弧度
-	 */
-	void RotateSelected(const Rotation3D& rotation);
-
-	/**
 	 * @brief 按标识将一批实体绕任意轴旋转
 	 * @param ids 实体标识，不存在的忽略
 	 * @param rotation 旋转参数，角度单位为弧度
 	 */
 	void RotateEntities(const std::vector<EntityId>& ids, const Rotation3D& rotation);
-
-	/**
-	 * @brief 将选中的实体关于平面镜像，只选中了子形状的实体不参与
-	 * @param plane 镜像平面，由平面上一点与法向定义
-	 */
-	void MirrorSelected(const Plane3D& plane);
 
 	/**
 	 * @brief 按标识将一批实体关于平面镜像

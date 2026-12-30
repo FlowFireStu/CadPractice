@@ -7,16 +7,13 @@
 
 #include <IFSelect_ReturnStatus.hxx>
 #include <IGESControl_Reader.hxx>
-#include <NCollection_IndexedMap.hxx>
 #include <STEPControl_Reader.hxx>
 #include <Standard_Failure.hxx>
-#include <TopAbs_ShapeEnum.hxx>
-#include <TopTools_ShapeMapHasher.hxx>
-#include <TopoDS_Iterator.hxx>
 #include <TopoDS_Shape.hxx>
 #include <XSControl_Reader.hxx>
 
 #include "Geometry/detail/OcctShapeAccess.h"
+#include "ShapeDecomposition.h"
 
 CADPRACTICE_GEOMETRY_NAMESPACE_BEGIN
 
@@ -51,55 +48,15 @@ namespace
 		return extension;
 	}
 
-	/** @brief 顶层形状是否为项目支持的四种基本形状 */
-	bool IsBasicShape(TopAbs_ShapeEnum type)
-	{
-		return type == TopAbs_VERTEX || type == TopAbs_EDGE || type == TopAbs_FACE || type == TopAbs_SOLID;
-	}
-
-	/**
-	 * @brief 把复合结构递归展开为四种基本形状
-	 *
-	 * 遇到点、边、面、体即保留，不再向下展开；
-	 * 其余结构（复合体、壳、线框等）继续遍历其子形状。
-	 * 同一个底层子形状只取一次，共享拓扑不会重复产出实体。
-	 */
-	using ShapeSet = NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher>;
-
-	void CollectLeaves(const TopoDS_Shape& shape, std::vector<Shape>& shapes, ShapeSet& seen)
-	{
-		if (shape.IsNull())
-			return;
-
-		if (IsBasicShape(shape.ShapeType()))
-		{
-			const int before = seen.Extent();
-			seen.Add(shape);
-
-			if (seen.Extent() != before)
-			{
-				shapes.push_back(ShapeAccess::CreateShape(shape));
-			}
-
-			return;
-		}
-
-		for (TopoDS_Iterator it(shape); it.More(); it.Next())
-		{
-			CollectLeaves(it.Value(), shapes, seen);
-		}
-	}
-
 	/**
 	 * @brief 从已读入的读取器逐个取出顶层根并展开
 	 *
-	 * 一个文件可含多个顶层根；每个根再递归展开成四种基本形状，各自成为实体。
+	 * 一个文件可含多个顶层根；根统一交给 DecomposeShapes 展开并去重。
 	 * 引擎的 Shape(num) 从 1 开始编号。
 	 */
 	std::vector<Shape> CollectShapes(const XSControl_Reader& reader)
 	{
-		std::vector<Shape> shapes;
-		ShapeSet seen;
+		std::vector<Shape> roots;
 		const int count = reader.NbShapes();
 
 		for (int index = 1; index <= count; ++index)
@@ -109,10 +66,10 @@ namespace
 			if (root.IsNull())
 				continue;
 
-			CollectLeaves(root, shapes, seen);
+			roots.push_back(ShapeAccess::CreateShape(root));
 		}
 
-		return shapes;
+		return DecomposeShapes(roots);
 	}
 
 	/**

@@ -1,6 +1,7 @@
 #include "TransformPanel.h"
 
-#include <QSignalBlocker>
+#include <QLabel>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 #include "Core/EntitySummary.h"
@@ -10,21 +11,37 @@
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_BEGIN
 
+namespace
+{
+	std::set<Core::EntityId> SelectedIds(const Core::SceneEditor& editor)
+	{
+		std::set<Core::EntityId> ids;
+
+		for (const Core::EntitySummary& summary : editor.GetSelectedEntitySummaries())
+		{
+			ids.insert(summary.id);
+		}
+
+		return ids;
+	}
+}
+
 TransformPanel::TransformPanel(Core::SceneEditor& editor, SignalBridge& signal, QWidget* parent)
-	: QWidget(parent)
+	: ToolPanel(parent)
 	, m_editor(editor)
 {
 	ui.setupUi(this);
 	ui.mainLayout->setAlignment(ui.btnApply, Qt::AlignRight);
-	ui.labelCount->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
-	connect(ui.btnSelect, &QPushButton::toggled, this, &TransformPanel::OnBtnSelectClicked);
+	m_lastSelected = SelectedIds(m_editor);
+	m_targetIds = m_lastSelected;
+
+	connect(ui.btnSelect, &QPushButton::clicked, this, &TransformPanel::OnBtnSelectClicked);
 	connect(ui.btnApply, &QPushButton::clicked, this, &TransformPanel::OnBtnApplyClicked);
 	connect(&signal, &SignalBridge::selectionChanged, this, &TransformPanel::OnSelectionChanged);
 	connect(&signal, &SignalBridge::selectionModeChanged, this, &TransformPanel::OnSelectionModeChanged);
 
-	OnSelectionModeChanged();
-	OnSelectionChanged();
+	UpdateUi();
 }
 
 void TransformPanel::SetParameterGroup(QGroupBox* group)
@@ -40,16 +57,9 @@ void TransformPanel::OnBtnSelectClicked(bool checked)
 
 void TransformPanel::OnBtnApplyClicked()
 {
-	const std::vector<Core::EntitySummary> selected = m_editor.GetSelectedEntitySummaries();
-	if (selected.empty())
+	const std::vector<Core::EntityId> ids(m_targetIds.begin(), m_targetIds.end());
+	if (ids.empty())
 		return;
-
-	std::vector<Core::EntityId> ids;
-	ids.reserve(selected.size());
-	for (const Core::EntitySummary& summary : selected)
-	{
-		ids.push_back(summary.id);
-	}
 
 	ApplyTransform(ids);
 	emit applied();
@@ -57,19 +67,38 @@ void TransformPanel::OnBtnApplyClicked()
 
 void TransformPanel::OnSelectionChanged()
 {
-	const std::vector<Core::EntitySummary> selected = m_editor.GetSelectedEntitySummaries();
+	const std::set<Core::EntityId> current = SelectedIds(m_editor);
 
-	ui.labelCount->setText(tr("已选 %1 个").arg(static_cast<qulonglong>(selected.size())));
-	ui.btnApply->setEnabled(!selected.empty());
+	for (const Core::EntityId id : m_lastSelected)
+	{
+		if (current.count(id) == 0)
+		{
+			m_targetIds.erase(id);
+		}
+	}
+
+	if (ui.btnSelect->isChecked())
+	{
+		for (const Core::EntityId id : current)
+		{
+			if (m_lastSelected.count(id) == 0)
+				m_targetIds.insert(id);
+		}
+	}
+
+	m_lastSelected = current;
+	UpdateUi();
 }
 
 void TransformPanel::OnSelectionModeChanged()
 {
-	const bool selecting = m_editor.GetSelectionMode() == Core::SelectionMode::Shape;
+	ui.btnSelect->setChecked(m_editor.GetSelectionMode() == Core::SelectionMode::Shape);
+}
 
-	// 外部模式变化同步按钮时不能反过来再改选择模式
-	const QSignalBlocker blocker(ui.btnSelect);
-	ui.btnSelect->setChecked(selecting);
+void TransformPanel::UpdateUi()
+{
+	ui.labelCount->setText(tr("已选 %1 个").arg(static_cast<qulonglong>(m_targetIds.size())));
+	ui.btnApply->setEnabled(!m_targetIds.empty());
 }
 
 CADPRACTICE_USERINTERFACE_NAMESPACE_END
